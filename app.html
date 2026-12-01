@@ -6,9 +6,9 @@
 <title>IFBRM Online — Avaliação de Deficiência Gratuita | Funcio</title>
 <meta name="google-site-verification" content="lb4o7EvzIKo_5NUnx1721vITiiS38141PfNQfWeXO-k" />
 <link rel="canonical" href="https://www.funcio.com.br/app">
-<meta name="description" content="Aplique o IFBRM (Índice de Funcionalidade Brasileiro Modificado) online, gratuitamente. Instrumento oficial para avaliação do grau de deficiência — perícias do INSS, judiciais e previdêncárias. Resultado com classificação e laudo estruturado.">
+<meta name="description" content="Aplique o IFBRM (Índice de Funcionalidade Brasileiro Modificado) online, gratuitamente. Instrumento aprovado pela Resolução CONADE nº 1/2020 para a avaliação biopsicossocial da deficiência. Preenchimento guiado, dois avaliadores, classificação e laudo estruturado.">
 <meta property="og:title" content="IFBRM Online — Avaliação de Deficiência | Funcio">
-<meta property="og:description" content="Aplique o IFBRM gratuitamente. Instrumento oficial para avaliação do grau de deficiência — perícias do INSS, judiciais e previdêncárias.">
+<meta property="og:description" content="Aplique o IFBRM gratuitamente. Preenchimento guiado do instrumento aprovado pelo CONADE para a avaliação biopsicossocial da deficiência.">
 <meta property="og:url" content="https://www.funcio.com.br/app">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
@@ -179,6 +179,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#1a56a4;box-sh
 .wm-lgpd label{font-size:13px;color:#166534;display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:500;margin-bottom:0}
 .wm-lgpd input[type="checkbox"]{margin-top:2px;width:16px;height:16px;cursor:pointer;flex-shrink:0}
 .wm-email{margin-bottom:16px}
+.wm-fund a{color:#1a56a4}
 .wm-email label{font-size:12px;font-weight:700;color:#374151;margin-bottom:6px}
 .wm-btn{background:#1a56a4;color:#fff;border:none;padding:14px;border-radius:9px;font-size:15px;font-weight:800;cursor:pointer;width:100%;transition:background 160ms}
 .wm-btn:hover{background:#1345a0}
@@ -208,7 +209,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#1a56a4;box-sh
   <div class="wm-title">Avaliação Biopsicossocial da Deficiência</div>
   <div class="wm-text">
     Esta ferramenta guia o preenchimento do <strong>Índice de Funcionalidade Brasileiro Modificado (IFBRM)</strong>, passo a passo.<br>
-    Cada item tem roteiro de entrevista e orientações de pontuação. Não é necessário treinamento prévio.
+    Cada item tem roteiro de entrevista e orientações de pontuação. Ferramenta de apoio à aplicação do instrumento por profissionais habilitados; não substitui o julgamento profissional.<br>
+    <span style="font-size:12px" class="wm-fund">Fundamentos: <a href="/ifbrm" target="_blank" rel="noopener">guia do IFBRM</a> &middot; <a href="https://medicodor.com.br/estudos/ifbrm-gradacao-da-deficiencia/" target="_blank" rel="noopener">da pontuação à gradação (Medicodor)</a></span>
   </div>
   <div style="font-size:13px;font-weight:800;color:#374151;margin-bottom:10px">Escala de pontuação — 4 níveis:</div>
   <div class="wm-legend">
@@ -218,14 +220,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#1a56a4;box-sh
     <div class="wm-lcard c25"><span class="wm-lscore">25</span><div class="wm-lname">Dependente</div><div class="wm-ldesc">Depende completamente de outra pessoa</div></div>
   </div>
   <div class="wm-notice">
-    ⏱ A avaliação leva entre 10 e 20 minutos &nbsp;·&nbsp; 57 itens em 7 domínios &nbsp;·&nbsp; 🔒 Nenhum dado pessoal identificável é coletado
+    ⏱ A avaliação leva entre 10 e 20 minutos &nbsp;·&nbsp; 57 itens em 7 domínios &nbsp;·&nbsp; 🔒 Nome e CPF não são solicitados
   </div>
 
   <div class="wm-email">
     <label for="email_input">E-mail para receber resumo (opcional)</label>
     <input type="email" id="email_input" placeholder="seuemail@exemplo.com" oninput="sv('email_opt',this.value.trim())"
       style="margin-top:4px">
-    <div class="field-hint">Se preenchido, enviamos uma cópia desta avaliação. Nunca vinculado aos dados clínicos.</div>
+    <div class="field-hint">Se preenchido, enviamos a este e-mail um resumo desta avaliação (classificação, escores e CIDs). O e-mail fica em registro separado da base de pesquisa.</div>
   </div>
 
   <div class="wm-lgpd">
@@ -1039,7 +1041,7 @@ const SCREENS=[
 // 0 — DADOS BÁSICOS
 {nav:'Dados básicos',render:()=>`
 <div class="pg-title">Dados da avaliação</div>
-<div class="pg-sub">Não coletamos dados pessoais identificáveis. Preencha apenas as informações abaixo para o cálculo correto da régua de classificação. O IFBrM é aplicado por <strong>dois avaliadores</strong>, que pontuam de forma separada e independente; a classificação usa a soma dos dois sobre as atividades discriminantes da faixa etária.</div>
+<div class="pg-sub">Nome e CPF não são solicitados. Preencha apenas as informações abaixo para o cálculo correto da régua de classificação. O IFBrM é aplicado por <strong>dois avaliadores</strong>, que pontuam de forma separada e independente; a classificação usa a soma dos dois sobre as atividades discriminantes da faixa etária.</div>
 <div class="fg" style="max-width:520px">
   <div>
     <label>Faixa etária do avaliado *</label>

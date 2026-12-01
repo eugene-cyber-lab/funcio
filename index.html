@@ -149,6 +149,14 @@
     .concept-example p { color: var(--text-dark); font-style: italic; line-height: 1.8; font-size: 1rem; margin: 0; }
     .concept-example cite { display: block; margin-top: 0.75rem; font-style: normal; font-size: 0.85rem; color: var(--text-muted); }
 
+    .editorial-inner { max-width: 800px; margin: 0 auto; }
+    .editorial-inner p { color: var(--text-muted); line-height: 1.8; margin-bottom: 1rem; }
+    .study-links { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: 0.75rem; }
+    .study-links a { display: block; padding: 1rem 1.25rem; background: var(--light-bg); border: 1px solid var(--border); border-radius: 0.5rem; color: var(--primary); font-weight: 600; text-decoration: none; }
+    .study-links a:hover, .study-links a:focus-visible { text-decoration: underline; }
+    .study-library { color: var(--primary); font-weight: 600; }
+    .footer-author { font-size: 0.9rem; color: #94a3b8; }
+    .footer-author a { color: #cbd5e1; text-decoration: underline; }
     footer { background: var(--dark); color: white; padding: 2rem 1.5rem; text-align: center; }
     .footer-content { max-width: 1200px; margin: 0 auto; }
     footer p { margin-bottom: 1rem; }
@@ -178,18 +186,30 @@
         "name": "Funcio",
         "url": "https://www.funcio.com.br",
         "description": "Plataforma gratuita de avaliação de deficiência e dano corporal: IFBRM, WHODAS 2.0 e Tabela Brasileira de Danos.",
-        "foundingOrganization": {
-          "@type": "Organization",
-          "name": "Medicodor",
-          "url": "https://medicodor.com.br"
-        }
+        "founder": { "@id": "https://www.funcio.com.br/#autor" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://www.funcio.com.br/#autor",
+        "name": "Marcos Yudi Yamamoto",
+        "jobTitle": "Médico fisiatra",
+        "url": "https://medicodor.com.br/sobre/"
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://medicodor.com.br/#website",
+        "name": "Medicodor",
+        "url": "https://medicodor.com.br/",
+        "description": "Estudos em fisiatria, funcionalidade, perícia médica e bioética.",
+        "author": { "@id": "https://www.funcio.com.br/#autor" }
       },
       {
         "@type": "WebSite",
         "@id": "https://www.funcio.com.br/#website",
         "url": "https://www.funcio.com.br",
         "name": "Funcio",
-        "publisher": { "@id": "https://www.funcio.com.br/#organization" }
+        "publisher": { "@id": "https://www.funcio.com.br/#organization" },
+        "author": { "@id": "https://www.funcio.com.br/#autor" }
       },
       {
         "@type": "WebPage",
@@ -207,7 +227,7 @@
             "name": "O que é o IFBRM?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "O IFBRM (Índice de Funcionalidade Brasileiro Modificado) é o instrumento oficial para avaliação do grau de deficiência no Brasil, usado em perícias do INSS, processos judiciais e avaliações previdenciárias. Avalia o funcionamento pelo modelo biopsicossocial da CIF e gera classificação e laudo estruturado."
+              "text": "O IFBRM (Índice de Funcionalidade Brasileiro Modificado) foi aprovado pela Resolução CONADE nº 1/2020 como instrumento adequado de avaliação da deficiência a ser utilizado pelo Governo Brasileiro, nos termos do art. 2º, § 2º, da Lei 13.146/2015. Avalia a funcionalidade pelo modelo biopsicossocial, com base na CIF, e gera a classificação do grau de deficiência. A aplicação cabe a profissionais habilitados e não substitui o julgamento profissional."
             }
           },
           {
@@ -231,7 +251,7 @@
             "name": "O Funcio é gratuito?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Sim. O Funcio é 100% gratuito, sem cadastro e sem coleta de dados pessoais identificáveis. Foi criado pelo Medicodor para democratizar o acesso a instrumentos periciais de qualidade no Brasil."
+              "text": "Sim. O Funcio é gratuito e não exige cadastro; nome e CPF não são solicitados. Foi criado por Marcos Yudi Yamamoto, autor do Medicodor, para ampliar o acesso a instrumentos de avaliação funcional no Brasil."
             }
           }
         ]
@@ -267,7 +287,7 @@
         <a href="#instrumentos" class="btn btn-primary">Ver os instrumentos</a>
         <a href="#como-funciona" class="btn btn-secondary">Como funciona</a>
       </div>
-      <div class="badge">Gratuito &middot; Sem cadastro &middot; LGPD</div>
+      <div class="badge">Gratuito &middot; Sem cadastro</div>
     </section>
 
     <section id="instrumentos" class="section">
@@ -277,7 +297,7 @@
         <a class="card instrument-card" href="/app">
           <span class="instrument-tag">No ar</span>
           <h3>IFBRM</h3>
-          <p>Avalia o grau de deficiência pelo modelo biopsicossocial. Usado em perícias do INSS, processos judiciais e avaliações previdenciárias. Gera classificação e laudo estruturado.</p>
+          <p>Avalia o grau de deficiência pelo modelo biopsicossocial, com dois avaliadores. Aplicável em contextos clínicos, administrativos e periciais. Gera classificação e resultado estruturado.</p>
           <span class="instrument-link">funcio.com.br/app</span>
         </a>
 
@@ -313,7 +333,7 @@
           </div>
           <div class="stat">
             <div class="stat-number">LGPD</div>
-            <div class="stat-label">sem dados pessoais</div>
+            <div class="stat-label">nome e CPF não solicitados</div>
           </div>
         </div>
       </div>
@@ -330,7 +350,7 @@
         <div class="step">
           <div class="step-number">2</div>
           <h3>Responda guiado</h3>
-          <p>Questionário passo a passo, sem papel e sem treinamento prévio. Instruções claras em cada item.</p>
+          <p>Preenchimento guiado, passo a passo, com instruções em cada atividade.</p>
         </div>
         <div class="step">
           <div class="step-number">3</div>
@@ -346,12 +366,12 @@
         <div class="card">
           <div class="card-icon">&#x1F9D1;&#x200D;&#x2695;&#xFE0F;</div>
           <h3>Peritos médicos</h3>
-          <p>IFBRM para perícias do INSS e judiciais. WHODAS 2.0 para avaliações clínicas e de pesquisa. Tabela de Danos para perícias cíveis e de seguros. Laudos estruturados, sem variabilidade.</p>
+          <p>IFBRM para a avaliação biopsicossocial da deficiência. WHODAS 2.0 para avaliações clínicas e de pesquisa. Tabela de Danos para perícias cíveis e de seguros. Resultados estruturados segundo critérios padronizados.</p>
         </div>
         <div class="card">
           <div class="card-icon">&#x1F465;</div>
           <h3>Assistentes sociais e clínicos</h3>
-          <p>Aplique o IFBRM e o WHODAS 2.0 sem treinamento específico. Questionários guiados com instruções em cada item. Resultados padronizados para relatórios e encaminhamentos.</p>
+          <p>Ferramenta de apoio à aplicação do IFBRM e do WHODAS 2.0 por profissionais habilitados, com roteiro e instruções em cada item. Resultados padronizados para relatórios e encaminhamentos.</p>
         </div>
         <div class="card">
           <div class="card-icon">&#x2696;&#xFE0F;</div>
@@ -369,24 +389,24 @@
       <div class="why-free-content">
         <h2>Por que Funcio é gratuito</h2>
         <p>Instrumentos validados para avaliação de deficiência e dano corporal não deveriam estar atrás de paywall. No Brasil, onde o acesso a ferramentas periciais de qualidade é desigual, isso faz diferença real.</p>
-        <p>Para manter e evoluir a plataforma, coletamos dados agregados e anonimizados das avaliações realizadas. Esses dados alimentam pesquisas sobre deficiência e funcionalidade no Brasil — sempre sem expor nenhuma informação pessoal.</p>
+        <p>Para manter e evoluir a plataforma, as avaliações do IFBRM concluídas com o consentimento do avaliador são registradas, sem nome, CPF ou e-mail, em uma base de pesquisa sobre deficiência e funcionalidade no Brasil.</p>
         <div class="highlight-box">
           <h3>O que coletamos e o que não coletamos</h3>
-          <p>Não coletamos: nome, CPF, data de nascimento, endereço, telefone, e-mail ou qualquer outro dado de identificação pessoal. Coletamos apenas as respostas aos questionários (IFBRM, WHODAS 2.0) — de forma agregada, nunca ligadas a uma pessoa específica.</p>
+          <p>Não solicitamos nome, CPF, data de nascimento, endereço ou telefone. No IFBRM, a base de pesquisa recebe faixa etária, sexo, UF, tipos de deficiência, códigos CID selecionados, pontuações, classificação e duração da avaliação. O e-mail é opcional e fica em registro separado; se informado, recebe um resumo com a classificação, os escores e os CIDs.</p>
         </div>
       </div>
     </section>
 
     <section id="privacidade" class="section">
       <div class="lgpd">
-        <h3>Privacidade e conformidade LGPD</h3>
-        <p>Funcio foi desenhada com privacidade em primeiro lugar, em total conformidade com a Lei Geral de Proteção de Dados.</p>
+        <h3>Privacidade e proteção de dados</h3>
+        <p>Esta é a descrição do tratamento de dados efetivamente implementado no IFBRM, redigida segundo a Lei Geral de Proteção de Dados (LGPD).</p>
         <ul class="lgpd-list">
-          <li><span class="check">&#10003;</span> Sem coleta de dados pessoais identificáveis</li>
-          <li><span class="check">&#10003;</span> Dados anonimizados imediatamente após uso</li>
-          <li><span class="check">&#10003;</span> Transparência total sobre coleta e uso</li>
-          <li><span class="check">&#10003;</span> Sem compartilhamento com terceiros</li>
-          <li><span class="check">&#10003;</span> Direito a apagar seus dados de uso</li>
+          <li><span class="check">&#10003;</span> Nome e CPF não são solicitados</li>
+          <li><span class="check">&#10003;</span> O cálculo é feito no navegador; o preenchimento fica na sessão da aba até ser encerrado</li>
+          <li><span class="check">&#10003;</span> Com o consentimento do avaliador, a avaliação concluída é registrada em base de pesquisa (Supabase)</li>
+          <li><span class="check">&#10003;</span> O e-mail é opcional, guardado em registro separado e usado para enviar o resumo</li>
+          <li><span class="check">&#10003;</span> Bibliotecas carregadas de CDNs públicas (jsDelivr, cdnjs) recebem dados técnicos de acesso</li>
         </ul>
       </div>
     </section>
@@ -416,11 +436,25 @@
       </div>
     </section>
 
+    <section class="section editorial" id="estudos" aria-labelledby="estudos-titulo">
+      <h2 id="estudos-titulo">Da avaliação à interpretação</h2>
+      <div class="editorial-inner">
+        <p>Os instrumentos de avaliação funcional organizam informações relevantes para a prática clínica e pericial. A interpretação dos resultados exige conhecimento de seus fundamentos, critérios e limites.</p>
+        <p>Conheça os estudos do Medicodor, projeto editorial dedicado à fisiatria, funcionalidade, perícia médica e bioética.</p>
+        <ul class="study-links">
+          <li><a href="https://medicodor.com.br/estudos/cif-classificacao-nao-instrumento/">A CIF é uma classificação, não um instrumento de medida</a></li>
+          <li><a href="https://medicodor.com.br/estudos/da-cid-ao-ifbrm/">Da CID ao IFBrM: perguntas diferentes sobre a mesma pessoa</a></li>
+          <li><a href="https://medicodor.com.br/estudos/ifbrm-modelo-fuzzy/">Por que a menor nota pesa: a lógica do modelo Fuzzy</a></li>
+        </ul>
+        <p><a class="study-library" href="https://medicodor.com.br/estudos/">Conheça a biblioteca de estudos do Medicodor</a></p>
+      </div>
+    </section>
+
     <section class="about" id="sobre">
       <div class="about-content">
         <div class="about-tag">&#x2139;&#xFE0F; Sobre o projeto</div>
         <h2>Quem fez o Funcio</h2>
-        <p>Funcio foi criado pelo <a href="https://medicodor.com.br" target="_blank">Medicodor</a> — um projeto independente de educação médica voltado para medicina legal, perícia e dor — sem qualquer fim lucrativo.</p>
+        <p>Funcio foi criado por Marcos Yudi Yamamoto, médico fisiatra e autor do <a href="https://medicodor.com.br/">Medicodor</a>, projeto editorial dedicado à fisiatria, funcionalidade, deficiência, perícia médica e bioética. Funcio é um projeto independente, sem fim lucrativo.</p>
         <p>A motivação é simples: instrumentos validados para avaliação de deficiência e dano corporal existem, são robustos e têm base científica sólida, mas o acesso a eles no Brasil é desigual. Plataformas pagas, versões em papel sem padronização, ou simplesmente desconhecimento do instrumento certo para cada situação.</p>
         <p>Funcio foi construído para mudar isso. Gratuito, sem cadastro, direto ao ponto — porque a qualidade da avaliação pericial não deveria depender de quem pode pagar por uma ferramenta.</p>
       </div>
@@ -441,6 +475,7 @@
   <footer>
     <div class="footer-content">
       <p>&copy; Funcio 2026 &mdash; Avaliação de deficiência e dano corporal</p>
+      <p class="footer-author">Um projeto de Marcos Yudi Yamamoto, autor do <a href="https://medicodor.com.br/">Medicodor — Estudos em fisiatria, funcionalidade, perícia médica e bioética</a>.</p>
       <div class="footer-links">
         <a href="#privacidade">Privacidade</a>
         <a href="mailto:contato@funcio.com.br">Contato</a>
