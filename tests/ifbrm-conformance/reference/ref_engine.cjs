@@ -41,15 +41,21 @@ function minYears(k) { return V3[k] ? V3[k].minYears : (GTI_MIN[k] ?? null); } /
 const TYPES = ['FISICO', 'AUDITIVO', 'VISUAL', 'INTELECTUAL', 'MENTAL'];
 const FUZZY_DOMS = { AUDITIVO: [2, 7], INTELECTUAL: [1, 6], FISICO: [3, 4], VISUAL: [3, 5], MENTAL: [6, 7] };
 
-// [GTI §III] réguas (leitura visual das imagens p.23-25). Quatro cortes: grave<=, moderado<=, leve<=, max.
-function regua(band, type) {
+// Réguas. Referência computacional principal (D-071): [AP2] Apêndice II (GT de Avaliação Biopsicossocial Unificada, 24/05/2024), Quadro 3, impr. 15,
+// conferido com Piloto no Piauí P05 Quadro 9 (p. 101) e tabela-régua. [GTI] Anexo II do GTI (2021, imagens p.23-25) fica como versão anterior, só para registrar divergências.
+// Quatro cortes: grave<=, moderado<=, leve<=, max.
+function reguaBase(band, type, ver) {
   const A = { '0-4': { min: 700, max: 2800, mod: 1750, leve: 1975 }, '5-10': { min: 1100, max: 4400, mod: 2550, leve: 3350 },
-    '11-17': { min: 1300, max: 5200, mod: 3800, leve: 4550 }, '18-59': { min: 1250, max: 5000, mod: 4200, leve: 4950 }, '60+': { min: 600, max: 2400, mod: 2200, leve: 2338 } }[band];
-  const lowGrave = { '0-4': ['FISICO', 'INTELECTUAL'], '5-10': ['FISICO', 'INTELECTUAL'], '11-17': ['INTELECTUAL', 'MENTAL'], '60+': ['AUDITIVO', 'FISICO'] };
+    '11-17': { min: 1300, max: 5200, mod: 3800, leve: 4550 }, '18-59': { min: 1250, max: 5000, mod: 4200, leve: 4950 },
+    '60+': { min: 600, max: 2400, mod: 2200, leve: ver === 'GTI2021' ? 2338 : 2350 } }[band];
+  const lowGrave = { '0-4': ['FISICO', 'INTELECTUAL'], '5-10': ['FISICO', 'INTELECTUAL'],
+    '11-17': ver === 'GTI2021' ? ['INTELECTUAL', 'MENTAL'] : ['FISICO', 'INTELECTUAL'], '60+': ['AUDITIVO', 'FISICO'] };
   const grave = { '0-4': [850, 1200], '5-10': [1750, 2250], '11-17': [2950, 3250], '18-59': [3050, 3050], '60+': [1400, 1650] }[band];
   const g = band === '18-59' ? grave[0] : (lowGrave[band].includes(type) ? grave[0] : grave[1]);
   return { ...A, grave: g };
 }
+const regua = (band, type) => reguaBase(band, type, 'AP2024');
+const reguaGTI2021 = (band, type) => reguaBase(band, type, 'GTI2021');
 function classify(sum, r) { return sum <= r.grave ? 'Grave' : sum <= r.mod ? 'Moderado' : sum <= r.leve ? 'Leve' : sum <= r.max ? 'Insuficiente' : null; }
 
 // [GTI §IV] Ponderação: atividades-chave por faixa e tipo; limiar por faixa; "por um dos avaliadores"
@@ -109,7 +115,7 @@ function evaluate(inp) {
     return { raw, adjusted: adj, fired, trig, minByDomain };
   });
   const total = per[0].adjusted + per[1].adjusted;
-  const r = regua(band, inp.type); if (inp.leve60 && band === '60+') r.leve = inp.leve60;
+  const r = regua(band, inp.type); if (inp.leve60 && band === '60+') r.leve = inp.leve60; // leve60: sobrescrita opcional (testes de sensibilidade)
   const inicial = classify(total, r);
   let final = inicial, ponderado = false, met = null;
   if (inicial && inicial !== 'Insuficiente') {
@@ -119,4 +125,4 @@ function evaluate(inp) {
   }
   return { status: 'OK', band, disc, applicableCount: applicable.length, per, rawTotal: per[0].raw + per[1].raw, total, regua: r, inicial, final, ponderado, pondMet: met };
 }
-module.exports = { GTI_MIN, evaluate, regua, classify, pondMet, POND, V3, ALL, NAMES, isDisc, bandOfYears, BANDS, TYPES, FUZZY_DOMS, matrixKeys, V3_SET, domainOf, minYears };
+module.exports = { GTI_MIN, evaluate, regua, reguaGTI2021, classify, pondMet, POND, V3, ALL, NAMES, isDisc, bandOfYears, BANDS, TYPES, FUZZY_DOMS, matrixKeys, V3_SET, domainOf, minYears };

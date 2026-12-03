@@ -333,9 +333,12 @@ function getRegua(ag,types){
   if(ag==='5-10')  return(c1||c4)
     ?{min:1100,max:4400,grave:1750,moderado:2550,leve:3350}
     :{min:1100,max:4400,grave:2250,moderado:2550,leve:3350};
-  if(ag==='11-17') return(c4||c5)
+  // D-071: referência computacional principal = Apêndice II (GT de Avaliação Biopsicossocial Unificada, 24/05/2024), Quadro 3, impr. 15.
+  // 11-17: Físico e Intelectual grave ≤ 2.950; Auditivo, Visual e Mental grave ≤ 3.250 (o GTI de 2021, impr. 24, troca Físico e Mental).
+  if(ag==='11-17') return(c1||c4)
     ?{min:1300,max:5200,grave:2950,moderado:3800,leve:4550}
     :{min:1300,max:5200,grave:3250,moderado:3800,leve:4550};
+  // 60+: leve ≤ 2.350 (Apêndice II Quadro 3, Piauí P05 Quadro 9 e tabela-régua; o GTI traz 2.338, divergência registrada em D-071).
   if(ag==='60+')   return(c1||c2)
     ?{min:600,max:2400,grave:1400,moderado:2200,leve:2350}
     :{min:600,max:2400,grave:1650,moderado:2200,leve:2350};

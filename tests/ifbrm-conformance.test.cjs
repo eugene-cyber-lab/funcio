@@ -15,8 +15,7 @@ const AGE = { '0-4': 4.9, '5-10': 10.9, '11-17': 17.9, '18-59': 30, '60+': 70 };
 const BANDAGE_LOW = { '0-4': 0.5, '5-10': 5, '11-17': 11, '18-59': 18, '60+': 60 };
 const full = v => Object.fromEntries(R.ALL.map(k => [k, v]));
 const withScores = (base, over) => ({ ...base, ...over });
-// leve60: 2350 isola o conflito de fontes da faixa 60+ (testado à parte em T-REG-02)
-const refRun = (band, type, answers, extra = {}) => R.evaluate({ ageYears: AGE[band], type, answers, leve60: 2350, ...extra });
+const refRun = (band, type, answers, extra = {}) => R.evaluate({ ageYears: AGE[band], type, answers, ...extra });
 const prodRun = (band, type, answers, extra = {}) => H.run(api, { band, type, answers, ...extra });
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -29,15 +28,28 @@ test('T-REG-01 régua do app == régua documental, 5 faixas x 5 tipos (grave/mod
   }
   assert.deepEqual(bad, [], 'divergências de régua (grave/mod/min/max):\n' + bad.join('\n'));
 });
-test('T-REG-02 corte "leve" da faixa 60+: 2338 (GTI imagem p.25) vs 2350 (tabela IFBRM - regua) [conflito entre fontes]', { skip: 'Q4 pendente (Owner/MDHC): 60+ leve 2338 (GTI) x 2350 (tabela)' }, () => {
-  const p = api.getRegua('60+', ['C1']).leve;
-  assert.ok(p === 2338 || p === 2350, 'valor fora das duas fontes: ' + p);
-  assert.equal(p, 2338, 'app usa ' + p + '; o GTI (imagem) diz 2338 e a tabela diz 2350: fontes conflitantes, NÃO VERIFICÁVEL qual é a normativa');
+test('T-REG-02 corte "leve" da faixa 60+ = 2350 (Apêndice II Quadro 3, Piauí P05 Quadro 9 e tabela-régua; o GTI 2021 traz 2338 — divergência registrada em D-071)', () => {
+  for (const t of R.TYPES) assert.equal(api.getRegua('60+', [H.TYPE_KEY[t]]).leve, 2350, t);
+  assert.equal(R.regua('60+', 'FISICO').leve, 2350);
+  assert.equal(R.reguaGTI2021('60+', 'FISICO').leve, 2338, 'a versão anterior (GTI) é mantida só para registrar a divergência');
 });
-test('T-REG-03 limites inclusivos nos cortes (corte-25, corte, corte+25) em todas as faixas/tipos, exceto 60+/leve', () => {
+test('T-REG-07 divergências documentadas GTI 2021 × Apêndice II 2024: exatamente 11–17 Físico (3250→2950), 11–17 Mental (2950→3250) e 60+ leve (2338→2350)', () => {
+  const diff = [];
+  for (const b of BANDS) for (const t of R.TYPES) {
+    const g = R.reguaGTI2021(b, t), a = R.regua(b, t);
+    for (const k of ['grave', 'mod', 'leve', 'min', 'max']) if (g[k] !== a[k]) diff.push(`${b}/${t}/${k}: ${g[k]}→${a[k]}`);
+  }
+  const leve60 = R.TYPES.map(t => `60+/${t}/leve: 2338→2350`);
+  assert.deepEqual(diff.sort(), ['11-17/FISICO/grave: 3250→2950', '11-17/MENTAL/grave: 2950→3250', ...leve60].sort());
+  // o app segue o Apêndice II nas três células e preserva as demais
+  assert.equal(api.getRegua('11-17', ['C1']).grave, 2950);
+  assert.equal(api.getRegua('11-17', ['C4']).grave, 2950);
+  for (const c of ['C2', 'C3', 'C5']) assert.equal(api.getRegua('11-17', [c]).grave, 3250, c);
+});
+test('T-REG-03 limites inclusivos nos cortes (corte-25, corte, corte+25) em todas as faixas/tipos, ', () => {
   const bad = [];
   for (const b of BANDS) for (const t of R.TYPES) {
-    const r = R.regua(b, t); if (b === '60+') r.leve = api.getRegua('60+', [H.TYPE_KEY[t]]).leve; // conflito tratado em T-REG-02
+    const r = R.regua(b, t);
     for (const cut of [r.grave, r.mod, r.leve]) for (const s of [cut - 25, cut, cut + 25, cut + 1]) {
       const exp = R.classify(s, r), got = (api.classifyBySum(s, b, [H.TYPE_KEY[t]]) || {}).cls || null;
       if (exp !== got) bad.push(`${b}/${t} soma ${s}: doc=${exp} app=${got}`);
@@ -185,6 +197,11 @@ test('T-PROP-03 monotonicidade: baixar uma pontuação nunca aumenta a soma ajus
 });
 
 // ───────── Ponderação (GTI §IV) ─────────
+test('T-PON-03 ponderação do impedimento intelectual 5–10 anos preserva 4.3 Lavar-se (GTI p.26 e Apêndice II Quadro 2, impr. 12)', () => {
+  assert.deepEqual([...api.PONDERACAO['5-10'].C4].sort(), ['i14', 'i19', 'i43', 'i62']);
+  assert.ok(R.POND['5-10'].INTELECTUAL.includes('4.3'));
+  assert.equal(R.NAMES['4.3'], 'Lavar-se');
+});
 test('T-PON-01 atividades-chave do app == tabela do GTI (5 faixas x 5 tipos)', () => {
   const bad = [];
   for (const b of BANDS) for (const t of R.TYPES) {
