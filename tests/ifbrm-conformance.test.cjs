@@ -215,12 +215,12 @@ test('T-INP-01 atividade DISCRIMINANTE não respondida (5.6): sem classificaçã
   assert.equal(R.evaluate({ ageYears: 30, type: 'FISICO', answers: [a, full(100)] }).status, 'RECUSADO');
   assert.equal(prodRun('18-59', 'FISICO', [a, full(100)]).cls, null);
 });
-test('T-INP-04 atividade NÃO discriminante aplicável não respondida (3.2): V2/V3 exigem pontuar todas as exibidas; app classifica mesmo assim', { skip: 'CP-06 pendente: completude de atividades não discriminantes' }, () => {
-  const a = full(100); delete a['3.2'];
+test('T-INP-04 atividade NÃO discriminante aplicável não respondida (4.1 Comer, com ficha no V3): V2/V3 exigem pontuar todas as exibidas; app classifica mesmo assim', { skip: 'CP-06 pendente: completude de atividades não discriminantes' }, () => {
+  const a = full(100); delete a['4.1'];
   const ref = R.evaluate({ ageYears: 30, type: 'FISICO', answers: [a, a] });
   const p = prodRun('18-59', 'FISICO', [a, a]);
   assert.equal(ref.status, 'RECUSADO');
-  assert.equal(p.cls, null, `app classificou como ${p.cls} (soma ${p.fuzzySum}) com 3.2 sem resposta; com 3.2=25 o Fuzzy do Físico rebaixaria D3`);
+  assert.equal(p.cls, null, `app classificou como ${p.cls} (soma ${p.fuzzySum}) com 4.1 sem resposta; com 4.1=25 o Fuzzy do Físico rebaixaria D4 (soma 4850, Leve)`);
 });
 test('T-INP-02 valor inválido (ex.: 60, 0, 101): app não pode classificar', () => {
   const bad = [];
@@ -258,4 +258,19 @@ test('T-REG-06 resultado sem tipo: mensagem própria (não "faltam 0 de N")', ()
   const html = require('node:fs').readFileSync(APP, 'utf8');
   assert.ok(html.includes('calcScores().completo&&!types.length'));
   assert.ok(html.includes('Tipo de impedimento não informado'));
+});
+
+// CP-04 estendido (D-057): termos adicionais ("suporte técnico/terapêutico", terapia, curatela) no nível 75.
+// Hoje reprova 4 textos fora do escopo aprovado do CP-04 (GUIDE i78; descs i16, i18, i78); ficam pendentes de aprovação do Owner.
+test('T-TXT-02 nível 75 sem "suporte técnico/terapêutico", terapia ou curatela', { skip: 'CP-04 estendido pendente: GUIDE i78, descs i16/i18/i78 (aprovação do Owner)' }, () => {
+  const fs = require('node:fs'), html = fs.readFileSync(APP, 'utf8'), hits = [];
+  const RX = /suporte (familiar|de familiar|terap|técnico)|apoio terap|terapia|curatela/i;
+  const guide = html.slice(html.indexOf('const GUIDE={'), html.indexOf('// IFBRM — 7 DOM'));
+  for (const m of guide.matchAll(/(i\d\d):'([^']*)'/g)) {
+    const s75 = (m[2].split('<strong>75</strong>')[1] || '').split('<strong>50</strong>')[0];
+    if (RX.test(s75)) hits.push('GUIDE ' + m[1]);
+  }
+  const d = html.slice(html.indexOf('const IFBRM=['), html.indexOf('const DISC='));
+  for (const m of d.matchAll(/id:'(i\d\d)'[^}]*?descs:\{100:'[^']*',75:'([^']*)'/g)) if (RX.test(m[2])) hits.push('descs ' + m[1]);
+  assert.deepEqual(hits, [], hits.length + ' textos: ' + hits.join(', '));
 });
