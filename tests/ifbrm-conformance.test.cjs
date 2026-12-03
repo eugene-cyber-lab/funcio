@@ -281,8 +281,8 @@ test('T-REG-06 resultado sem tipo: mensagem própria (não "faltam 0 de N")', ()
 });
 
 // CP-04 estendido (D-057): termos adicionais ("suporte técnico/terapêutico", terapia, curatela) no nível 75.
-// Hoje reprova 4 textos fora do escopo aprovado do CP-04 (GUIDE i78; descs i16, i18, i78); ficam pendentes de aprovação do Owner.
-test('T-TXT-02 nível 75 sem "suporte técnico/terapêutico", terapia ou curatela', { skip: 'CP-04 estendido pendente: GUIDE i78, descs i16/i18/i78 (aprovação do Owner)' }, () => {
+// Ativado em 2026-12-03 (CP-04 rodada 2, D-086): os 4 textos que o reprovavam (GUIDE i78; descs i16, i18, i78) foram reescritos com aprovação médico-pericial.
+test('T-TXT-02 nível 75 sem "suporte técnico/terapêutico", terapia ou curatela', () => {
   const fs = require('node:fs'), html = fs.readFileSync(APP, 'utf8'), hits = [];
   const RX = /suporte (familiar|de familiar|terap|técnico)|apoio terap|terapia|curatela/i;
   const guide = html.slice(html.indexOf('const GUIDE={'), html.indexOf('// IFBRM — 7 DOM'));
