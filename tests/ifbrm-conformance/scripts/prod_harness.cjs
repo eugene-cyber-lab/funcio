@@ -11,12 +11,12 @@ function cut(src, start) { // do índice start até o fim do bloco {...}/[...] b
 }
 function load(appPath) {
   const html = fs.readFileSync(appPath, 'utf8');
-  const names = ['IFBRM', 'DISC', 'ITEM_MIN_AGE', 'AGE_ORDER', 'PONDERACAO'];
-  const fns = ['gv', 'gb', 'scoreAv', 'isDisc', 'itemApplies', 'calcScores', 'getRegua', 'classifyBySum', 'classificarCompleto', 'pondThresholdMet', 'applyPonderacao'];
+  const names = ['IFBRM', 'DISC', 'ITEM_MIN_AGE', 'AGE_ORDER', 'PONDERACAO', 'METODO', 'MATRIZ_TXT', 'FZ_TIPO', 'FZ_COND', 'DOM_OFICIAL'];
+  const fns = ['gv', 'gb', 'scoreAv', 'isDisc', 'itemApplies', 'calcScores', 'getRegua', 'classifyBySum', 'classificarCompleto', 'pondThresholdMet', 'applyPonderacao', 'matrizFuzzyModel'];
   let code = 'const S={data:{},scoreCache:null};\n';
   for (const n of names) { const k = html.indexOf('const ' + n + '='); if (k < 0) throw new Error('não achei const ' + n); code += cut(html, k) + '\n'; }
   for (const n of fns) { const k = html.indexOf('function ' + n + '('); if (k < 0) throw new Error('não achei function ' + n); code += cut(html, k) + '\n'; }
-  code += 'this.__api={S,IFBRM,DISC,ITEM_MIN_AGE,PONDERACAO,calcScores,getRegua,classifyBySum,classificarCompleto,applyPonderacao,itemApplies,isDisc};';
+  code += 'this.__api={S,IFBRM,DISC,ITEM_MIN_AGE,PONDERACAO,calcScores,getRegua,classifyBySum,classificarCompleto,applyPonderacao,itemApplies,isDisc,matrizFuzzyModel,METODO,MATRIZ_TXT,DOM_OFICIAL};';
   const ctx = vm.createContext({}); vm.runInContext(code, ctx);
   return ctx.__api;
 }

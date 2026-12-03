@@ -357,7 +357,7 @@ function classifyBySum(sum,ag,types){
 // DOMAIN INFO
 // ═══════════════════════════════════════════════
 const DOMAIN_INFO=[
-  {title:'D1 · Aprendizagem e Conhecimento',
+  {title:'D1 · Aprendizagem e aplicação de conhecimento',
    body:'Avalia como a pessoa percebe, aprende, processa informações, foca atenção e toma decisões no dia a dia.',
    tip:'Se houver deficiência intelectual ou mental marcada, espere pontuações mais baixas neste domínio.'},
   {title:'D2 · Comunicação',
@@ -366,16 +366,16 @@ const DOMAIN_INFO=[
   {title:'D3 · Mobilidade',
    body:'Avalia o movimento do corpo no espaço — mudar de posição, se deslocar dentro e fora de casa, usar transportes.',
    tip:'Cadeira de rodas bem manejada de forma independente = 75 (adaptado), não 25. A pontuação reflete o que a pessoa CONSEGUE FAZER, não a ausência da deficiência.'},
-  {title:'D4 · Cuidados Pessoais',
+  {title:'D4 · Cuidados pessoais',
    body:'Avalia a capacidade de cuidar de si — alimentação, higiene, vestuário, controle de micção e defecação, e autocuidado em saúde.',
    tip:'Quem usa fralda preventiva por escolha, mas teria controle sem ela, pode receber pontuação 75.'},
-  {title:'D5 · Vida Doméstica',
+  {title:'D5 · Vida doméstica',
    body:'Avalia a capacidade de realizar atividades dentro e fora do lar — cozinhar, limpar, fazer compras, organizar a rotina.',
    tip:'Se o avaliado não realizava essas atividades ANTES da deficiência (ex: nunca cozinhou), pontue com base na capacidade atual e provável, não na ausência de hábito.'},
-  {title:'D6 · Educação, Trabalho e Vida Econômica',
+  {title:'D6 · Educação, trabalho e vida econômica',
    body:'Avalia participação educacional, trabalho remunerado, autonomia profissional e gestão financeira.',
    tip:'Desemprego por razões econômicas ≠ incapacidade. Pontue o que a pessoa CONSEGUE FAZER, independente do que faz atualmente.'},
-  {title:'D7 · Relações e Vida Social',
+  {title:'D7 · Relações, vida comunitária, social e política',
    body:'Avalia como a pessoa se relaciona com família, amigos, conhecidos e a comunidade — e como lida com suas emoções.',
    tip:'Isolamento por escolha pessoal é diferente de isolamento por incapacidade. Explore se há barreiras reais ou preferência pessoal.'},
 ];
@@ -563,9 +563,12 @@ function calcScores(){
     const discSc=applic.map(items=>items.filter(it=>isDisc(it.id,_ag)).map(it=>scoreAv(n,it.id)).filter(v=>v!==null));
     const rawSum=discSc.flat().reduce((a,b)=>a+b,0);
     const minScore={};
+    // D-051/D3-A: `fuzzyInfo` apenas EXPÕE por que o Fuzzy atuou (mesmos predicados; nenhum cálculo novo).
+    const fuzzyInfo=[];
     types.forEach(t=>{
       const doms=(FUZZY_DOMS[t]||[]).filter(di=>allSc[di].length>0);
-      const autoTrigger=doms.some(di=>allSc[di].some(v=>v===25||v===50)||allSc[di].every(v=>v===75));
+      const motivoAuto=di=>allSc[di].some(v=>v===25||v===50)?'baixo':(allSc[di].every(v=>v===75)?'todas75':null);
+      const autoTrigger=doms.some(di=>motivoAuto(di)!==null);
       const emblTrigger=EMBLEM[t]?EMBLEM[t]():false;
       if(autoTrigger||emblTrigger){
         doms.forEach(di=>{
@@ -573,13 +576,27 @@ function calcScores(){
           if(minScore[di]===undefined||m<minScore[di])minScore[di]=m;
         });
       }
+      fuzzyInfo.push({tipo:t,dominiosRelevantes:doms.map(di=>di+1),ativado:!!(autoTrigger||emblTrigger),
+        motivosAuto:doms.filter(di=>motivoAuto(di)!==null).map(di=>({dominio:di+1,motivo:motivoAuto(di)})),
+        emblematico:!!emblTrigger,
+        condicoes:Object.keys(S.data).filter(k=>k.startsWith('fz_'+t+'_')&&S.data[k]===true)});
     });
     let fuzzySum=0;
     discSc.forEach((sc,di)=>{
       fuzzySum+=minScore[di]!==undefined?sc.length*minScore[di]:sc.reduce((a,b)=>a+b,0);
     });
     const totalDisc=applic.flat().filter(it=>isDisc(it.id,_ag)).length;
-    av[n]={rawSum,fuzzySum,filled:discSc.flat().length,total:totalDisc,minScore};
+    // D-051/D3-A: matriz rastreável por atividade. `original` = nota do avaliador (preservada);
+    // `fuzzy` = nota revalorizada pelo mínimo do domínio (só quando o Fuzzy atua no domínio); só `discriminante` soma.
+    const matriz=[];
+    const subtotais=IFBRM.map((d,di)=>({dominio:di+1,discOriginal:0,discFuzzy:0,infOriginal:0,infFuzzy:0,nDisc:0,nInf:0}));
+    applic.forEach((items,di)=>items.forEach(it=>{
+      const o=scoreAv(n,it.id),disc=isDisc(it.id,_ag);
+      const f=(o!==null&&minScore[di]!==undefined)?minScore[di]:o;
+      matriz.push({id:it.id,dominio:di+1,discriminante:disc,original:o,fuzzy:f,revalorizada:o!==null&&f!==o});
+      if(o!==null){const st=subtotais[di];if(disc){st.discOriginal+=o;st.discFuzzy+=f;st.nDisc++;}else{st.infOriginal+=o;st.infFuzzy+=f;st.nInf++;}}
+    }));
+    av[n]={rawSum,fuzzySum,filled:discSc.flat().length,total:totalDisc,minScore,matriz,subtotais,fuzzyInfo};
     discSc.forEach((sc,di)=>{(dscores[di]=dscores[di]||[]).push(...sc);});
   });
   IFBRM.forEach((d,di)=>{
@@ -598,6 +615,57 @@ function calcScores(){
   const completo=!!_ag&&total>0&&filled===total&&!semPrimario;
   const fuzzyAtivos=Object.keys(S.data).filter(k=>k.startsWith('fz_')&&S.data[k]===true);
   return S.scoreCache={ds,rawSum,fuzzySum,filled,total,completo,av,types,marcados,primario,semPrimario,fuzzyAtivos,fuzzyDomMinScore:av[1].minScore};
+}
+
+// D-051/D3-A: modelo de APRESENTAÇÃO da matriz Pontuação Original × Pontuação Fuzzy (UI e PDF).
+// Não calcula pontuação: só reorganiza o que o motor devolveu (av[n].matriz, subtotais, fuzzyInfo, rawSum, fuzzySum).
+const METODO={versao:'funcio_v3_2av_r1',metodologia:'GTI-Anexo-II+ajustes-2026-12'};
+const MATRIZ_TXT={
+  legendaND:'Atividade não discriminante: não integra diretamente o somatório final, mas pode influenciar a revalorização pelo Fuzzy.',
+  legendaRev:'* Atividade revalorizada pelo Fuzzy (a pontuação original é preservada). Pontuação Fuzzy = menor pontuação entre as atividades aplicáveis do domínio relevante, incluídas as não discriminantes.',
+  legendaSoma:'O somatório final usa apenas as atividades discriminantes, com a Pontuação Fuzzy. A soma das atividades não discriminantes é apresentada apenas para conferência; essas atividades podem influenciar a revalorização pelo Fuzzy.',
+};
+const DOM_OFICIAL=['Aprendizagem e aplicação de conhecimento','Comunicação','Mobilidade','Cuidados pessoais','Vida doméstica','Educação, trabalho e vida econômica','Relações, vida comunitária, social e política']; // nomenclatura oficial do instrumento (idêntica a IFBRM[i].dom sem o prefixo numérico)
+const FZ_TIPO={C1:'Físico',C2:'Auditivo',C3:'Visual',C4:'Intelectual',C5:'Mental/Psicossocial'};
+const FZ_COND={
+  fz_C1_cad:'desloca-se exclusivamente em cadeira de rodas',fz_C1_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
+  fz_C2_early:'surdez antes dos 6 anos de idade',fz_C2_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
+  fz_C3_born:'cegueira congênita',fz_C3_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
+  fz_C4_alone:'não consegue ficar sozinho com segurança',fz_C4_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
+  fz_C5_disc:'discriminado por transtorno mental (restringe a participação social)',fz_C5_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
+};
+function matrizFuzzyModel(){
+  const c=calcScores();
+  const meta={};
+  IFBRM.forEach(d=>d.items.forEach(it=>{const m=String(it.label).match(/^(\S+)\s+(.*)$/);meta[it.id]={oficial:m?m[1]:it.id,nome:m?m[2]:it.label,cif:it.code||''};}));
+  const dominios=IFBRM.map((d,di)=>({dominio:di+1,titulo:d.dom.replace(/^\d+\.\s*/,''),linhas:[],
+    sub:{1:c.av[1].subtotais[di],2:c.av[2].subtotais[di]},
+    relevante:{1:false,2:false},acionado:{1:false,2:false}}));
+  const m2={};c.av[2].matriz.forEach(r=>{m2[r.id]=r;});
+  c.av[1].matriz.forEach(r=>{
+    const q=m2[r.id]||{original:null,fuzzy:null,revalorizada:false};
+    dominios[r.dominio-1].linhas.push({id:r.id,oficial:meta[r.id].oficial,nome:meta[r.id].nome,cif:meta[r.id].cif,
+      discriminante:r.discriminante,o1:r.original,f1:r.fuzzy,rev1:r.revalorizada,o2:q.original,f2:q.fuzzy,rev2:q.revalorizada});
+  });
+  const motivos={1:[],2:[]};
+  [1,2].forEach(n=>{
+    const infos=c.av[n].fuzzyInfo;
+    if(!infos.length){motivos[n].push(c.semPrimario?'Impedimento primário não definido: o Fuzzy não foi aplicado.':'Nenhum tipo de impedimento selecionado: o Fuzzy não se aplica.');return;}
+    infos.forEach(f=>{
+      f.dominiosRelevantes.forEach(d=>{dominios[d-1].relevante[n]=true;if(f.ativado)dominios[d-1].acionado[n]=true;});
+      const doms=f.dominiosRelevantes.map(d=>'D'+d).join(' e ')||'nenhum com atividade pontuada';
+      const cab=`Impedimento ${FZ_TIPO[f.tipo]||f.tipo} (domínios relevantes: ${doms}): `;
+      if(!f.ativado){motivos[n].push(cab+'Fuzzy NÃO acionado (nenhuma pontuação 25 ou 50 em atividade do domínio relevante; nem todas as atividades aplicáveis de um domínio relevante com 75; nenhuma situação emblemática; nenhuma condição de auxílio de terceiros marcada).');return;}
+      const r=[];
+      f.motivosAuto.forEach(m=>r.push(m.motivo==='baixo'?`pontuação 25 ou 50 em atividade do domínio relevante D${m.dominio}`:`todas as atividades aplicáveis do domínio relevante D${m.dominio} pontuadas com 75`));
+      const emb=f.condicoes.filter(k=>!k.endsWith('_nohelp')),aux=f.condicoes.filter(k=>k.endsWith('_nohelp'));
+      if(emb.length)r.push('situação emblemática: '+emb.map(k=>FZ_COND[k]||k).join('; '));
+      if(aux.length)r.push('condição de disponibilidade de auxílio de terceiros: '+aux.map(k=>FZ_COND[k]||k).join('; '));
+      motivos[n].push(cab+'Fuzzy ACIONADO por '+r.join('; ')+'.');
+    });
+  });
+  return{dominios,motivos,metodo:METODO,txt:MATRIZ_TXT,
+    totais:{1:{original:c.av[1].rawSum,fuzzy:c.av[1].fuzzySum},2:{original:c.av[2].rawSum,fuzzy:c.av[2].fuzzySum}}};
 }
 
 // ═══════════════════════════════════════════════
@@ -1012,7 +1080,7 @@ function renderIFBRM(domIndexes){
         h+=`<button class="guide-btn" onclick="toggleGuide('${it.id}')">Como decidir a pontuação?</button>
             <div class="guide-box" id="g-${it.id}">${guide}</div>`;
       }
-      h+=isDisc(it.id,_faixa)?`<div class="disc-tag on">Pontua nesta faixa etária</div>`:`<div class="disc-tag">Informativa nesta faixa (não entra na pontuação)</div>`;
+      h+=isDisc(it.id,_faixa)?`<div class="disc-tag on">Pontua nesta faixa etária</div>`:`<div class="disc-tag">Atividade não discriminante: não integra diretamente o somatório final, mas pode influenciar a revalorização pelo Fuzzy.</div>`;
       h+=`<div class="av-lbl">Avaliador 1</div><div class="db-row">`;
       [[100,'Independente',it.descs[100]],[75,'Adaptado',it.descs[75]],[50,'Com auxílio',it.descs[50]],[25,'Dependente',it.descs[25]]].forEach(([val,lbl,desc])=>{
         const isSel=sel===val;
@@ -1116,32 +1184,32 @@ const SCREENS=[
 }},
 
 // 2 — D1 + D2
-{nav:'D1 · Aprendizagem e D2 · Comunicação',render:()=>`
+{nav:'D1 e D2 · Aprendizagem; Comunicação',render:()=>`
 <div class="pg-title">Domínios 1 e 2</div>
 <div class="pg-sub">Clique na opção que melhor descreve a capacidade atual do avaliado. Use <strong>💬</strong> para o roteiro de entrevista e <strong>❓</strong> para orientações de pontuação.</div>
 ${renderIFBRM([0,1])}`},
 
 // 3 — D3 + D4
-{nav:'D3 · Mobilidade e D4 · Cuidados',render:()=>`
+{nav:'D3 e D4 · Mobilidade; Cuidados pessoais',render:()=>`
 <div class="pg-title">Domínios 3 e 4</div>
 <div class="pg-sub">Clique na opção que melhor descreve a capacidade atual do avaliado. Lembre: cadeira de rodas bem manejada = 75, não 25.</div>
 ${renderIFBRM([2,3])}`},
 
 // 4 — D5
-{nav:'D5 · Vida Doméstica',render:()=>`
-<div class="pg-title">Domínio 5 — Vida Doméstica</div>
+{nav:'D5 · Vida doméstica',render:()=>`
+<div class="pg-title">Domínio 5 — Vida doméstica</div>
 <div class="pg-sub">Avalia atividades realizadas dentro e fora do lar. Se o avaliado nunca realizou determinada atividade antes da deficiência, pontue a capacidade atual estimada.</div>
 ${renderIFBRM([4])}`},
 
 // 5 — D6
-{nav:'D6 · Educação e Trabalho',render:()=>`
-<div class="pg-title">Domínio 6 — Educação, Trabalho e Vida Econômica</div>
+{nav:'D6 · Educação, trabalho e vida econômica',render:()=>`
+<div class="pg-title">Domínio 6 — Educação, trabalho e vida econômica</div>
 <div class="pg-sub">Pontue o que a pessoa CONSEGUE FAZER, independente de estar empregada ou matriculada no momento. Desemprego por razão econômica ≠ incapacidade.</div>
 ${renderIFBRM([5])}`},
 
 // 6 — D7
-{nav:'D7 · Relações Sociais',render:()=>`
-<div class="pg-title">Domínio 7 — Relações, Vida Social e Política</div>
+{nav:'D7 · Relações, vida comunitária, social e política',render:()=>`
+<div class="pg-title">Domínio 7 — Relações, vida comunitária, social e política</div>
 <div class="pg-sub">Avalia relações interpessoais, vida comunitária e regulação emocional. Isolamento por escolha é diferente de isolamento por incapacidade.</div>
 ${renderIFBRM([6])}`},
 
@@ -1151,13 +1219,13 @@ ${renderIFBRM([6])}`},
   const INFO={
     C1:{label:'Deficiência Física',doms:'D3 (Mobilidade) + D4 (Cuidados pessoais)',
         conds:[{k:'fz_C1_cad',l:'Desloca-se exclusivamente em cadeira de rodas'},{k:'fz_C1_nohelp',l:'Não dispõe de auxílio de terceiros sempre que necessário'}]},
-    C2:{label:'Deficiência Auditiva',doms:'D2 (Comunicação) + D7 (Relações)',
+    C2:{label:'Deficiência Auditiva',doms:'D2 (Comunicação) + D7 (Relações, vida comunitária, social e política)',
         conds:[{k:'fz_C2_early',l:'Surdez ocorreu antes dos 6 anos de idade'},{k:'fz_C2_nohelp',l:'Não dispõe de auxílio de terceiros sempre que necessário'}]},
     C3:{label:'Deficiência Visual',doms:'D3 (Mobilidade) + D5 (Vida doméstica)',
         conds:[{k:'fz_C3_born',l:'Já não enxergava ao nascer (cegueira congênita)'},{k:'fz_C3_nohelp',l:'Não dispõe de auxílio de terceiros sempre que necessário'}]},
-    C4:{label:'Deficiência Intelectual',doms:'D1 (Aprendizagem) + D6 (Educação/Trabalho)',
+    C4:{label:'Deficiência Intelectual',doms:'D1 (Aprendizagem e aplicação de conhecimento) + D6 (Educação, trabalho e vida econômica)',
         conds:[{k:'fz_C4_alone',l:'Não consegue ficar sozinho com segurança (alimentação, higiene)'},{k:'fz_C4_nohelp',l:'Não dispõe de auxílio de terceiros sempre que necessário'}]},
-    C5:{label:'Deficiência Mental / Psicossocial',doms:'D6 (Educação/Trabalho) + D7 (Relações)',
+    C5:{label:'Deficiência Mental / Psicossocial',doms:'D6 (Educação, trabalho e vida econômica) + D7 (Relações, vida comunitária, social e política)',
         conds:[{k:'fz_C5_disc',l:'Discriminado por transtorno mental — restringe participação social'},{k:'fz_C5_nohelp',l:'Não dispõe de auxílio de terceiros sempre que necessário'}]},
   };
   let h=`<div class="pg-title">Critérios de sensibilização Fuzzy</div>
@@ -1265,10 +1333,37 @@ ${renderIFBRM([6])}`},
     h+=`<div class="rc" style="border-color:${sum?col:'#e5e7eb'}">
       <div class="rc-score" style="color:${col}">${sum||'—'}</div>
       <div class="rc-dom">${d.dom.replace(/^\d+\. /,'')}</div>
-      ${sum?`<div class="rc-level" style="background:${col}22;color:${col}">${levelLabel(pct)}</div>`:`<div class="rc-level">${_ag0&&!(DISC[_ag0]||[]).some(id=>d.items.some(it=>it.id===id))?'Não pontua nesta faixa':'Não avaliado'}</div>`}
+      ${sum?`<div class="rc-level" style="background:${col}22;color:${col}">${levelLabel(pct)}</div>`:`<div class="rc-level">${_ag0&&!(DISC[_ag0]||[]).some(id=>d.items.some(it=>it.id===id))?'Sem atividade discriminante nesta faixa':'Não avaliado'}</div>`}
     </div>`;
   });
   h+=`</div>`;
+  {
+    const mm=matrizFuzzyModel();
+    if(mm.dominios.some(d=>d.linhas.some(r=>r.o1!==null||r.o2!==null))){
+      const td='padding:3px 6px;border-bottom:1px solid #f3f4f6;text-align:right';
+      const th='padding:4px 6px;text-align:right;border-bottom:1px solid #e5e7eb';
+      const fz=(f,rev)=>f===null?'—':(rev?`<span style="color:#92400e;font-weight:700">${f}*</span>`:`${f}`);
+      const og=o=>o===null?'—':o;
+      h+=`<details id="matriz-fuzzy" style="margin:14px 0"><summary style="cursor:pointer;font-size:13px;font-weight:800;color:#0f172a">Matriz de pontuação: Original × Fuzzy</summary>
+      <div style="font-size:11px;color:#6b7280;margin:6px 0">Versão metodológica: ${mm.metodo.versao} · ${mm.metodo.metodologia}</div>
+      <div id="matriz-motivos" style="font-size:11px;color:#374151;margin:6px 0">${[1,2].map(n=>`<div><strong>Avaliador ${n}:</strong> ${mm.motivos[n].join(' ')}</div>`).join('')}</div>
+      <div style="font-size:11px;color:#6b7280;margin:6px 0">${mm.txt.legendaRev}<br>${mm.txt.legendaND}<br>${mm.txt.legendaSoma}</div>
+      <div style="overflow-x:auto"><table id="matriz-tabela" style="border-collapse:collapse;width:100%;font-size:11px">
+      <thead><tr><th style="${th};text-align:left">ID</th><th style="${th};text-align:left">Atividade</th><th style="${th};text-align:center">Discriminante</th><th style="${th}">Av1 Original</th><th style="${th}">Av1 Fuzzy</th><th style="${th}">Av2 Original</th><th style="${th}">Av2 Fuzzy</th></tr></thead>`;
+      mm.dominios.forEach(d=>{
+        if(!d.linhas.length)return;
+        const tag=n=>d.relevante[n]?(d.acionado[n]?'relevante, Fuzzy acionado':'relevante, Fuzzy não acionado'):'não relevante';
+        h+=`<tbody data-dominio="${d.dominio}"><tr><td colspan="7" style="padding:6px;background:#f1f5f9;font-weight:800;border-bottom:1px solid #e5e7eb">Domínio ${d.dominio}. ${d.titulo} <span style="font-weight:500;color:#475569">· Av1: ${tag(1)} · Av2: ${tag(2)}</span></td></tr>`;
+        d.linhas.forEach(r=>{
+          h+=`<tr data-id="${r.oficial}"${r.discriminante?'':' style="color:#6b7280;font-style:italic"'}><td style="${td};text-align:left">${r.oficial}</td><td style="${td};text-align:left">${r.nome}</td><td style="${td};text-align:center">${r.discriminante?'Sim':'Não'}</td><td style="${td}">${og(r.o1)}</td><td style="${td}">${fz(r.f1,r.rev1)}</td><td style="${td}">${og(r.o2)}</td><td style="${td}">${fz(r.f2,r.rev2)}</td></tr>`;
+        });
+        const s1=d.sub[1],s2=d.sub[2];
+        h+=`<tr data-sub="disc" style="font-weight:800"><td colspan="3" style="${td};text-align:left">Subtotal D${d.dominio}: soma das atividades discriminantes</td><td style="${td}">${s1.discOriginal}</td><td style="${td}">${s1.discFuzzy}</td><td style="${td}">${s2.discOriginal}</td><td style="${td}">${s2.discFuzzy}</td></tr>`;
+        h+=`<tr data-sub="inf" style="color:#6b7280"><td colspan="3" style="${td};text-align:left">Subtotal D${d.dominio}: soma das atividades não discriminantes (não integra diretamente o somatório final)</td><td style="${td}">${s1.infOriginal}</td><td style="${td}">${s1.infFuzzy}</td><td style="${td}">${s2.infOriginal}</td><td style="${td}">${s2.infFuzzy}</td></tr></tbody>`;
+      });
+      h+=`<tfoot><tr data-total="1" style="font-weight:800"><td colspan="3" style="${td};text-align:left">Somatório final (atividades discriminantes)</td><td style="${td}">${mm.totais[1].original}</td><td style="${td}">${mm.totais[1].fuzzy}</td><td style="${td}">${mm.totais[2].original}</td><td style="${td}">${mm.totais[2].fuzzy}</td></tr></tfoot></table></div></details>`;
+    }
+  }
   h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center">
     <button class="btn-pdf" onclick="showPDFModal()">📄 Exportar Laudo PDF</button>
     <button class="btn-json" onclick="exportJSON()">⬇ Exportar JSON</button>
@@ -1294,7 +1389,7 @@ function buildPayload(){
   const itens={},itens2={};
   IFBRM.forEach(d=>d.items.forEach(it=>{const v=S.data[it.id];if(v!==undefined&&v!=='')itens[it.id]=v;const w=S.data['av2_'+it.id];if(w!==undefined&&w!=='')itens2[it.id]=w;}));
   return{
-    meta:{versao:'funcio_v3_2av_r1',metodologia:'GTI-Anexo-II+ajustes-2026-12',gerado_em:new Date().toISOString()},
+    meta:{versao:METODO.versao,metodologia:METODO.metodologia,gerado_em:new Date().toISOString()},
     perfil:{faixa_etaria:ag,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,cids:getCids()},
     resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls||'Incompleto',classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
     escores_dominio:ds,
@@ -1383,7 +1478,7 @@ async function sendResultadoEmail(email,payload){
   if(!email||!email.includes('@'))return;
   const{ds,rawSum,fuzzySum,types}=payload._scores||{};
   const cls=payload.resultado?.classificacao||'Incompleto';
-  const domNames=['Aprendizagem e Conhecimento','Comunicação','Mobilidade','Cuidados Pessoais','Vida Doméstica','Educação e Trabalho','Relações e Vida Social'];
+  const domNames=DOM_OFICIAL;
   const dominios=domNames.map((nome,di)=>{
     const dsc=ds?.['d'+(di+1)];
     return{nome,soma:dsc?.sum||null};
@@ -1526,7 +1621,7 @@ function gerarPDF(mode){
 
   // ── ESCORES POR DOMÍNIO ──
   section('Escores por Domínio');
-  const domNames=['Aprendizagem e Conhecimento','Comunicação','Mobilidade','Cuidados Pessoais','Vida Doméstica','Educação e Trabalho','Relações e Vida Social'];
+  const domNames=DOM_OFICIAL;
   const levelColors={g100:[24,95,165],g75:[59,109,17],g50:[133,79,11],g25:[121,31,31]};
   domNames.forEach((dn,di)=>{
     const dsc=ds['d'+(di+1)];
@@ -1568,12 +1663,11 @@ function gerarPDF(mode){
 
   // ── ITENS INDIVIDUAIS (modo completo) ──
   if(mode==='completo'){
-    const domNamesShort=['Aprendizagem','Comunicação','Mobilidade','Cuidados Pessoais','Vida Doméstica','Educação e Trabalho','Relações Sociais'];
     IFBRM.forEach((dom,di)=>{
       const items=dom.items.filter(it=>{const v=S.data[it.id],w=S.data['av2_'+it.id];return(v!=null&&v!=='')||(w!=null&&w!=='');});
       if(!items.length)return;
       if(y>250){doc.addPage();y=18;}
-      section(`D${di+1}. ${domNamesShort[di]}`);
+      section(`D${di+1}. ${DOM_OFICIAL[di]}`);
       items.forEach(it=>{
         const v=S.data[it.id];
         const scoreLbl=v===100?'Sem limitação':v===75?'Leve':v===50?'Moderada':v===25?'Grave':'—';
@@ -1584,7 +1678,7 @@ function gerarPDF(mode){
         const labelTxt=doc.splitTextToSize(it.label,120);
         doc.text(labelTxt,ml,y);
         doc.setFont('helvetica','bold');doc.setTextColor(...scCol);
-        doc.text(`A1: ${v!=null?v:'—'}  ·  A2: ${S.data['av2_'+it.id]!=null?S.data['av2_'+it.id]:'—'}${isDisc(it.id,ag)?'':'  (informativa)'}`,mr,y,'right');
+        doc.text(`A1: ${v!=null?v:'—'}  ·  A2: ${S.data['av2_'+it.id]!=null?S.data['av2_'+it.id]:'—'}${isDisc(it.id,ag)?'':'  (não discriminante)'}`,mr,y,'right');
         doc.setFont('helvetica','normal');doc.setTextColor(30,30,30);
         y+=labelTxt.length>1?labelTxt.length*4.5+1.5:5.5;
       });
@@ -1592,7 +1686,77 @@ function gerarPDF(mode){
     });
   }
 
+  // ── MATRIZ ORIGINAL × FUZZY (D-051; modo completo) ──
+  let matrizImpressa=false;
+  if(mode==='completo'){
+    const mm=matrizFuzzyModel();
+    if(mm.dominios.some(d=>d.linhas.some(r=>r.o1!==null||r.o2!==null))){
+      matrizImpressa=true;
+      doc.addPage();y=18;
+      section('Matriz de Pontuação: Original × Fuzzy');
+      const nota=(txt,sz,it)=>{doc.setFontSize(sz);doc.setFont('helvetica',it?'italic':'normal');doc.setTextColor(90,90,90);
+        const L=doc.splitTextToSize(txt,cw);doc.text(L,ml,y);y+=L.length*(sz*0.42)+1.5;};
+      nota(`Versão metodológica: ${mm.metodo.versao} · ${mm.metodo.metodologia}`,8,false);
+      [1,2].forEach(n=>nota(`Avaliador ${n}: ${mm.motivos[n].join(' ')}`,7.5,false));
+      nota(mm.txt.legendaRev,7.5,true);nota(mm.txt.legendaND,7.5,true);nota(mm.txt.legendaSoma,7.5,true);
+      y+=1;
+      const X={id:ml,nome:ml+11,disc:119,c:[140,157,174,192]};
+      const head=(cont)=>{
+        if(cont){doc.setFontSize(7.5);doc.setFont('helvetica','italic');doc.setTextColor(110,110,110);
+          doc.text(`Matriz Original × Fuzzy (continuação) · ${mm.metodo.versao}`,ml,y);y+=7;}
+        doc.setFillColor(226,232,240);doc.rect(ml-1,y-4,cw+2,6,'F');
+        doc.setFontSize(7.5);doc.setFont('helvetica','bold');doc.setTextColor(40,40,40);
+        doc.text('ID',X.id,y);doc.text('Atividade',X.nome,y);doc.text('Disc.',X.disc,y);
+        ['Av1 Orig.','Av1 Fuzzy','Av2 Orig.','Av2 Fuzzy'].forEach((t,i)=>doc.text(t,X.c[i],y,{align:'right'}));
+        y+=5;};
+      const novaPag=()=>{doc.addPage();y=18;head(true);};
+      const num=(v,ch,i,bold)=>{doc.setFont('helvetica',(ch||bold)?'bold':'normal');
+        if(ch)doc.setTextColor(146,64,14);else doc.setTextColor(30,30,30);
+        doc.text(v===null?'—':String(v)+(ch?'*':''),X.c[i],y,{align:'right'});};
+      head(false);
+      mm.dominios.forEach(d=>{
+        if(!d.linhas.length)return;
+        { const est=5.5+d.linhas.length*4.7+12; if(y+est>276&&est<240)novaPag(); } // não separa o domínio da sua tabela
+        const tag=n=>d.relevante[n]?(d.acionado[n]?'acionado':'não acionado'):'não relevante';
+        doc.setFillColor(241,245,249);doc.rect(ml-1,y-3.8,cw+2,5.6,'F');
+        doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(26,86,164);
+        doc.text(`Domínio ${d.dominio}. ${d.titulo}`,ml,y);
+        doc.setFont('helvetica','normal');doc.setTextColor(71,85,105);
+        doc.text(`Fuzzy: Av1 ${tag(1)} · Av2 ${tag(2)}`,mr,y,{align:'right'});
+        y+=5.5;
+        d.linhas.forEach(r=>{
+          const L=doc.splitTextToSize(r.nome,X.disc-X.nome-3);
+          const h=Math.max(4.6,L.length*3.6+1);
+          if(y+h>276)novaPag();
+          const g=r.discriminante?30:120;
+          doc.setFontSize(8);doc.setFont('helvetica',r.discriminante?'normal':'italic');doc.setTextColor(g,g,g);
+          doc.text(r.oficial,X.id,y);doc.text(L,X.nome,y);doc.text(r.discriminante?'Sim':'Não',X.disc,y);
+          doc.setFontSize(8);
+          num(r.o1,false,0);num(r.f1,r.rev1,1);num(r.o2,false,2);num(r.f2,r.rev2,3);
+          y+=h;
+        });
+        const sub=(rotulo,k1,k2,bold,gray)=>{
+          if(y+5>276)novaPag();
+          doc.setFontSize(7.5);doc.setFont('helvetica',bold?'bold':'normal');doc.setTextColor(gray?110:20,gray?110:20,gray?110:20);
+          doc.text(rotulo,X.id,y);
+          [d.sub[1][k1],d.sub[1][k2],d.sub[2][k1],d.sub[2][k2]].forEach((v,i)=>doc.text(String(v),X.c[i],y,{align:'right'}));
+          y+=4.4;};
+        doc.setDrawColor(200,200,200);doc.line(ml,y-3,mr,y-3);
+        sub(`Subtotal D${d.dominio}: soma das atividades discriminantes`,'discOriginal','discFuzzy',true,false);
+        sub(`Subtotal D${d.dominio}: soma das atividades não discriminantes (não integra diretamente o somatório final)`,'infOriginal','infFuzzy',false,true);
+        y+=2.5;
+      });
+      if(y+8>276)novaPag();
+      doc.setDrawColor(60,60,60);doc.line(ml,y-3,mr,y-3);
+      doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.setTextColor(20,20,20);
+      doc.text('Somatório final (atividades discriminantes)',X.id,y);
+      [mm.totais[1].original,mm.totais[1].fuzzy,mm.totais[2].original,mm.totais[2].fuzzy].forEach((v,i)=>doc.text(String(v),X.c[i],y,{align:'right'}));
+      y+=6;
+    }
+  }
+
   // ── RODAPÉ LGPD ──
+  if(matrizImpressa&&y>262){doc.addPage();y=18;}
   y=Math.max(y,270);
   doc.setFontSize(7.5);doc.setFont('helvetica','italic');doc.setTextColor(150,150,150);
   const disclaimer='Este laudo foi gerado automaticamente pelo sistema Funcio (funcio.com.br). Os dados são anonimizados conforme o Art. 12 da LGPD. Nenhum nome, CPF ou dado pessoal identificável é armazenado. O laudo não substitui o ato médico-pericial nem tem validade jurídica per se; deve ser assinado pelo profissional responsável.';
