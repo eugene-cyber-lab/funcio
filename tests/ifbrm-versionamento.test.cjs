@@ -96,8 +96,11 @@ test('V-08 nome de exibição nunca é identificador computacional: escores por 
   assert.ok(Object.values(c.ds).every(x => !('nome' in x) && !('titulo' in x)));
 });
 
-test('V-09 schema/persistência: as colunas gravadas em avaliacoes são as já existentes (sem coluna nova; histórico intacto)', () => {
+test('V-09 schema/persistência: colunas históricas preservadas + 6 colunas aditivas da migração 003 (D-083); nenhuma coluna removida; sem UPDATE de histórico', () => {
   const src = html.slice(html.indexOf('const row={'), html.indexOf("for(let tentativa"));
   const cols = [...src.matchAll(/(?:^|[,{])\s*(\w+):/gm)].map(m => m[1]).filter(k => k !== 'payload').sort();
-  assert.deepEqual(cols, ['cid_principal', 'cids', 'classificacao', 'conclusao', 'duracao_segundos', 'escore_bruto', 'escore_fuzzy', 'escores_dominio', 'faixa_etaria', 'fuzzy_ativos', 'itens_brutos', 'itens_preenchidos', 'percepcao_avaliador', 'sexo', 'tipos_deficiencia', 'uf', 'versao_app'].sort());
+  assert.deepEqual(cols, ['cid_principal', 'cids', 'classificacao', 'conclusao', 'duracao_segundos', 'escore_bruto', 'escore_fuzzy', 'escores_dominio', 'faixa_etaria', 'fuzzy_ativos', 'itens_brutos', 'itens_preenchidos', 'percepcao_avaliador', 'sexo', 'tipos_deficiencia', 'uf', 'versao_app',
+    'metodologia', 'metodologia_versoes', 'idade_efetiva_meses', 'tipo_primario', 'tipo_segundo', 'status_classificacao'].sort());
+  const m003 = fs.readFileSync(path.join(__dirname, '..', 'migrations', '003_metodologia_aditiva.sql'), 'utf8');
+  for (const c of ['metodologia', 'metodologia_versoes', 'idade_efetiva_meses', 'tipo_primario', 'tipo_segundo', 'status_classificacao']) assert.match(m003, new RegExp('ADD COLUMN IF NOT EXISTS ' + c + '\\b'), 'coluna ' + c + ' ausente da migração 003');
 });

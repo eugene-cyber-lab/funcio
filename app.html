@@ -684,6 +684,8 @@ const METODOLOGIA={
   ],
 };
 const METODO={versao:METODOLOGIA.versao_app,metodologia:METODOLOGIA.id};
+// D-083: versões dos componentes gravadas junto com cada avaliação (registro da metodologia EFETIVAMENTE usada; nunca preenchido retroativamente).
+function metodologiaVersoes(){const M=METODOLOGIA;return{motor:M.motor,matriz:M.matriz,discriminantes:M.discriminantes,reguas:M.reguas,fuzzy:M.fuzzy.versao,ponderacao:M.ponderacao.versao,idade:M.idade.versao};}
 const AVISO_METODOLOGICO='O Funcio é uma ferramenta auxiliar de avaliação da funcionalidade. Os resultados são calculados a partir das informações fornecidas pelos avaliadores, conforme a metodologia identificada neste documento. Não substituem a avaliação biopsicossocial por equipe multiprofissional e interdisciplinar nem constituem reconhecimento oficial da deficiência ou decisão sobre elegibilidade a direitos e benefícios.';
 // Referência metodológica (identificada separadamente do aviso): linhas de texto para tela e PDF.
 function refMetodologicaLinhas(){
@@ -1545,8 +1547,8 @@ function buildPayload(){
   const itens={},itens2={};
   IFBRM.forEach(d=>d.items.forEach(it=>{if(ag&&!itemAplicaAtual(it.id))return;const v=S.data[it.id];if(v!==undefined&&v!=='')itens[it.id]=v;const w=S.data['av2_'+it.id];if(w!==undefined&&w!=='')itens2[it.id]=w;}));
   return{
-    meta:{versao:METODO.versao,metodologia:METODO.metodologia,metodologia_detalhe:METODOLOGIA,aviso:AVISO_METODOLOGICO,gerado_em:new Date().toISOString()},
-    perfil:{faixa_etaria:ag,idade_efetiva:calcScores().idade?{anos:calcScores().idade.anos,meses:calcScores().idade.meses}:null,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,tipo_segundo:calcScores().segundo,cids:getCids()},
+    meta:{versao:METODO.versao,metodologia:METODO.metodologia,metodologia_versoes:metodologiaVersoes(),metodologia_detalhe:METODOLOGIA,aviso:AVISO_METODOLOGICO,gerado_em:new Date().toISOString()},
+    perfil:{faixa_etaria:ag,idade_efetiva:calcScores().idade?{anos:calcScores().idade.anos,meses:calcScores().idade.meses}:null,idade_efetiva_meses:calcScores().idade?calcScores().idade.total:null,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,tipo_segundo:calcScores().segundo,cids:getCids()},
     resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls||'Incompleto',classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,atividades_aplicaveis:calcScores().completude.aplicaveis,status_classificacao:clsFinal?'emitida':(calcScores().completo?(calcScores().conjunto.validado?'nao_emitida_tipo_ausente':'nao_emitida_conjunto_discriminante_reduzido'):'nao_emitida_incompleta'),conjunto_discriminante:{aplicaveis:calcScores().conjunto.aplicaveis,validados:calcScores().conjunto.validados},avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
     escores_dominio:ds,
     itens_brutos:{avaliador_1:itens,avaliador_2:itens2},
@@ -1574,11 +1576,17 @@ function statusHtml(id){
 const SEND_ERR='Não foi possível enviar os dados para pesquisa. O resultado e o PDF continuam disponíveis. ';
 async function submitAnonData(payload){
   if(!gb('lgpd_ok'))return false;
-  const cls=payload.resultado.classificacao;
-  if(!cls||cls==='Incompleto'){
+  // D-083: avaliação COMPLETA sem classificação de gravidade (conjunto discriminante reduzido ou tipo ausente) é gravada com classificacao NULL e o status;
+  // só a avaliação incompleta (ou classificação inválida) não é enviada.
+  const status=payload.resultado.status_classificacao;
+  const clsEmitida=payload.resultado.classificacao;
+  const emitida=status==='emitida'&&['Grave','Moderado','Leve','Insuficiente'].includes(clsEmitida);
+  const semCls=status==='nao_emitida_conjunto_discriminante_reduzido'||status==='nao_emitida_tipo_ausente';
+  if(!emitida&&!semCls){
     setStatus('send_status','Avaliação incompleta: não enviada para pesquisa.','#6b7280');
     return true;
   }
+  const cls=emitida?clsEmitida:null;
   if(!_db){
     console.error('avaliacoes: cliente Supabase indisponível');
     setStatus('send_status',SEND_ERR+'(serviço indisponível)','#dc2626');
@@ -1601,12 +1609,18 @@ async function submitAnonData(payload){
     fuzzy_ativos:payload.fuzzy_ativos,
     duracao_segundos:payload.avaliacao.duracao_segundos,
     versao_app:payload.meta.versao,
+    metodologia:payload.meta.metodologia,
+    metodologia_versoes:payload.meta.metodologia_versoes,
+    idade_efetiva_meses:payload.perfil.idade_efetiva_meses??null,
+    tipo_primario:payload.perfil.tipo_primario||null,
+    tipo_segundo:payload.perfil.tipo_segundo||null,
+    status_classificacao:status,
   };
   for(let tentativa=0;tentativa<2;tentativa++){
     try{
       const{error}=await _db.from('avaliacoes').insert([row]);
       if(!error){
-        setStatus('send_status','✓ Dados enviados para pesquisa. Obrigado pela contribuição!','#059669');
+        setStatus('send_status',emitida?'✓ Dados enviados para pesquisa. Obrigado pela contribuição!':'✓ Avaliação completa, sem classificação de gravidade: dados enviados para pesquisa sem classificação. Obrigado pela contribuição!','#059669');
         return true;
       }
       console.error('avaliacoes insert',error.code,error.message);
@@ -1642,10 +1656,21 @@ function buildEmailDominios(ds){
 async function sendResultadoEmail(email,payload){
   if(!email||!email.includes('@'))return;
   const{ds,rawSum,fuzzySum,types}=payload._scores||{};
+  const status=payload.resultado?.status_classificacao;
   const cls=payload.resultado?.classificacao||'Incompleto';
+  // D-083/v4: a função aceita e-mail só com classificação emitida ou conjunto discriminante reduzido; nos demais casos não há o que enviar.
+  if(status!=='emitida'&&status!=='nao_emitida_conjunto_discriminante_reduzido'){
+    setStatus('email_status','Resumo por e-mail indisponível: a avaliação não tem classificação emitida nem é um caso de conjunto reduzido. O resultado e o PDF continuam disponíveis.','#6b7280');
+    return false;
+  }
   const dominios=buildEmailDominios(ds);
   const resultado={
-    classificacao:cls,
+    classificacao:status==='emitida'?cls:null,
+    status_classificacao:status,
+    tipo_primario:payload.perfil?.tipo_primario||null,
+    tipo_segundo:payload.perfil?.tipo_segundo||null,
+    idade_efetiva_meses:payload.perfil?.idade_efetiva_meses??null,
+    metodologia:payload.meta?.metodologia||null,
     cls_antes:payload.resultado?.classificacao_antes_ponderacao||null,
     ponderado:payload.resultado?.ponderacao_aplicada||false,
     escore_ajustado:fuzzySum||payload.resultado?.escore_fuzzy,

@@ -88,6 +88,11 @@ test('sucesso: 1 insert com cids, versão do payload, sem texto livre; mensagem 
   assert.equal(row.cid_principal, 'G82');
   assert.equal(row.versao_app, 'funcio_v3_2av_r2');
   assert.notEqual(row.classificacao, 'Incompleto');
+  // D-083: metodologia efetiva registrada em cada nova avaliação
+  assert.equal(row.metodologia, 'funcio-ifbrm-aux-r2');
+  assert.equal(row.status_classificacao, 'emitida');
+  assert.equal(row.tipo_primario, 'C1'); assert.equal(row.tipo_segundo, null);
+  assert.deepEqual(Object.keys(row.metodologia_versoes).sort(), ['discriminantes', 'fuzzy', 'idade', 'matriz', 'motor', 'ponderacao', 'reguas']);
   assert.ok(!r[0].body.includes('TEXTO-LIVRE-SECRETO'), 'texto livre não é enviado');
   assert.ok(!('email' in row));
   assert.deepEqual(page.externas, [], 'nenhuma requisição externa inesperada');
@@ -166,4 +171,64 @@ test('XSS: texto livre com </textarea> não injeta HTML', async () => {
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => window.__xss), undefined);
   assert.equal(await page.evaluate(() => document.querySelector('textarea[oninput*="concl_obs"]').value), payload);
+});
+
+// ───────── D-083: avaliação completa SEM classificação é gravada (classificacao NULL + status); incompleta não ─────────
+async function preencherConjuntoReduzido(page, { email = '' } = {}) {
+  await page.evaluate(({ email }) => {
+    sv('lgpd_ok', true); sv('sexo', 'Feminino'); sv('uf', 'SP'); sv('C2', true); sv('C3', true); sv('tipo_prim', 'C2'); sv('tipo_seg', 'C3');
+    sv('idade_anos', 2); sv('idade_meses', 0);
+    if (email) sv('email_opt', email);
+    IFBRM.forEach(d => d.items.forEach(it => { if (itemAplicaAtual(it.id)) { sv(it.id, 75); sv('av2_' + it.id, 75); } }));
+    sv('perc_av', 'Moderada'); sv('concl', 'pcd'); S.startedAt = Date.now() - 60000;
+    document.getElementById('welcome').style.display = 'none';
+  }, { email });
+}
+
+test('D-083 conjunto reduzido (2 anos): grava 1 linha com classificacao NULL, status, metodologia, idade em meses e os dois impedimentos', async () => {
+  const page = await novaPagina({ status: 201 });
+  await preencherConjuntoReduzido(page);
+  assert.equal(await page.evaluate(() => buildPayload().resultado.status_classificacao), 'nao_emitida_conjunto_discriminante_reduzido');
+  await irParaResultado(page);
+  await page.waitForSelector('#send_status:has-text("sem classificação de gravidade")');
+  const r = avaliacoesReqs(page);
+  assert.equal(r.length, 1);
+  const row = JSON.parse(r[0].body)[0];
+  assert.equal(row.classificacao, null);
+  assert.equal(row.status_classificacao, 'nao_emitida_conjunto_discriminante_reduzido');
+  assert.equal(row.metodologia, 'funcio-ifbrm-aux-r2');
+  assert.equal(row.idade_efetiva_meses, 24);
+  assert.equal(row.tipo_primario, 'C2'); assert.equal(row.tipo_segundo, 'C3');
+  assert.equal(row.faixa_etaria, '0-4');
+});
+
+test('D-083 avaliação incompleta: não grava (nenhuma requisição a avaliacoes)', async () => {
+  const page = await novaPagina();
+  await page.evaluate(() => { sv('lgpd_ok', true); sv('idade_anos', 2); document.getElementById('welcome').style.display = 'none'; });
+  assert.equal(await page.evaluate(() => buildPayload().resultado.status_classificacao), 'nao_emitida_incompleta');
+  await irParaResultado(page);
+  await page.waitForSelector('#send_status:has-text("incompleta")');
+  assert.equal(avaliacoesReqs(page).length, 0);
+});
+
+test('D-083 e-mail (v4): payload carrega status, classificacao null, tipos principal/segundo, idade em meses, metodologia e ids d1..d7', async () => {
+  const page = await novaPagina({ emailStatus: 200 });
+  await preencherConjuntoReduzido(page, { email: 'teste@example.invalid' });
+  await irParaResultado(page);
+  await page.waitForSelector('#email_status:has-text("Resumo enviado")');
+  const fn = page.reqs.find(r => r.path.startsWith('/functions/'));
+  const res = JSON.parse(fn.body).resultado;
+  assert.equal(res.classificacao, null);
+  assert.equal(res.status_classificacao, 'nao_emitida_conjunto_discriminante_reduzido');
+  assert.equal(res.tipo_primario, 'C2'); assert.equal(res.tipo_segundo, 'C3');
+  assert.equal(res.idade_efetiva_meses, 24); assert.equal(res.metodologia, 'funcio-ifbrm-aux-r2');
+  assert.deepEqual(res.dominios.map(d => d.id), ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']);
+});
+
+test('D-083 e-mail: avaliação incompleta não chama a função (mensagem própria)', async () => {
+  const page = await novaPagina();
+  await page.evaluate(() => { sv('lgpd_ok', true); sv('email_opt', 'teste@example.invalid'); sv('idade_anos', 2); document.getElementById('welcome').style.display = 'none'; });
+  const msg = await page.evaluate(async () => { const p = buildPayload(); p._scores = calcScores(); await sendResultadoEmail('teste@example.invalid', p); return document.getElementById('email_status')?.textContent || S.email_status?.msg; });
+  assert.match(msg, /Resumo por e-mail indisponível/);
+  assert.equal(page.reqs.filter(r => r.path.startsWith('/functions/')).length, 0);
 });
