@@ -1547,9 +1547,9 @@ function buildPayload(){
   const itens={},itens2={};
   IFBRM.forEach(d=>d.items.forEach(it=>{if(ag&&!itemAplicaAtual(it.id))return;const v=S.data[it.id];if(v!==undefined&&v!=='')itens[it.id]=v;const w=S.data['av2_'+it.id];if(w!==undefined&&w!=='')itens2[it.id]=w;}));
   return{
-    meta:{versao:METODO.versao,metodologia:METODO.metodologia,metodologia_versoes:metodologiaVersoes(),metodologia_detalhe:METODOLOGIA,aviso:AVISO_METODOLOGICO,gerado_em:new Date().toISOString()},
+    meta:{esquema_export:2,versao:METODO.versao,metodologia:METODO.metodologia,metodologia_versoes:metodologiaVersoes(),metodologia_detalhe:METODOLOGIA,aviso:AVISO_METODOLOGICO,gerado_em:new Date().toISOString()},
     perfil:{faixa_etaria:ag,idade_efetiva:calcScores().idade?{anos:calcScores().idade.anos,meses:calcScores().idade.meses}:null,idade_efetiva_meses:calcScores().idade?calcScores().idade.total:null,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,tipo_segundo:calcScores().segundo,cids:getCids()},
-    resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls||'Incompleto',classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,atividades_aplicaveis:calcScores().completude.aplicaveis,status_classificacao:clsFinal?'emitida':(calcScores().completo?(calcScores().conjunto.validado?'nao_emitida_tipo_ausente':'nao_emitida_conjunto_discriminante_reduzido'):'nao_emitida_incompleta'),conjunto_discriminante:{aplicaveis:calcScores().conjunto.aplicaveis,validados:calcScores().conjunto.validados},avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
+    resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls??null,classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,atividades_aplicaveis:calcScores().completude.aplicaveis,status_classificacao:clsFinal?'emitida':(calcScores().completo?(calcScores().conjunto.validado?'nao_emitida_tipo_ausente':'nao_emitida_conjunto_discriminante_reduzido'):'nao_emitida_incompleta'),conjunto_discriminante:{aplicaveis:calcScores().conjunto.aplicaveis,validados:calcScores().conjunto.validados},avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
     escores_dominio:ds,
     itens_brutos:{avaliador_1:itens,avaliador_2:itens2},
     avaliacao:{percepcao_avaliador:gv('perc_av'),conclusao:gv('concl'),observacoes:gv('obs'),duracao_segundos:dur},
@@ -1657,7 +1657,7 @@ async function sendResultadoEmail(email,payload){
   if(!email||!email.includes('@'))return;
   const{ds,rawSum,fuzzySum,types}=payload._scores||{};
   const status=payload.resultado?.status_classificacao;
-  const cls=payload.resultado?.classificacao||'Incompleto';
+  const cls=payload.resultado?.classificacao||null; // D-084: sem classificação = null (arquivos históricos com 'Incompleto' continuam interpretáveis: só 'emitida' usa cls)
   // D-083/v4: a função aceita e-mail só com classificação emitida ou conjunto discriminante reduzido; nos demais casos não há o que enviar.
   if(status!=='emitida'&&status!=='nao_emitida_conjunto_discriminante_reduzido'){
     setStatus('email_status','Resumo por e-mail indisponível: a avaliação não tem classificação emitida nem é um caso de conjunto reduzido. O resultado e o PDF continuam disponíveis.','#6b7280');

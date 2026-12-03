@@ -110,16 +110,18 @@ test('falha 401: 2 tentativas, erro visível, botão de reenvio; reenvio faz nov
   assert.equal(avaliacoesReqs(page).length, 4);
 });
 
-test('avaliação sem classificação (Incompleto): nenhuma requisição a avaliacoes e aviso ao usuário', async () => {
+test('avaliação incompleta (classificacao null, status nao_emitida_incompleta): nenhuma requisição a avaliacoes e aviso ao usuário', async () => {
   const page = await novaPagina();
   await page.evaluate(() => { sv('lgpd_ok', true); document.getElementById('welcome').style.display = 'none'; });
-  assert.equal(await page.evaluate(() => buildPayload().resultado.classificacao), 'Incompleto');
+  assert.equal(await page.evaluate(() => buildPayload().resultado.classificacao), null);
+  assert.equal(await page.evaluate(() => buildPayload().resultado.status_classificacao), 'nao_emitida_incompleta');
+  assert.equal(await page.evaluate(() => buildPayload().meta.esquema_export), 2);
   await irParaResultado(page);
   await page.waitForSelector('#send_status:has-text("incompleta")');
   assert.equal(avaliacoesReqs(page).length, 0);
 });
 
-test('submitAnonData com classificacao "Incompleto" não envia', async () => {
+test('submitAnonData com classificacao legada "Incompleto" não envia (histórico)', async () => {
   const page = await novaPagina();
   await preencher(page);
   const ok = await page.evaluate(async () => {
