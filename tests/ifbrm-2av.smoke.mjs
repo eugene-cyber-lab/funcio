@@ -125,7 +125,7 @@ const txt = await page.locator('#content').innerText();
 check('UI: resultado classifica (60+, 12×2×50=1200 → Grave por régua ≤1400)', /GRAVE/.test(txt) && /Escore (ajustado|bruto)/.test(txt), txt.split('\n').slice(0, 5).join(' / ').slice(0, 200));
 const ins = sb.filter(x => x.m === 'POST' && /avaliacoes/.test(x.u));
 check('UI: 1 envio (interceptado) após completo', ins.length === 1);
-if (ins[0]) { const row = JSON.parse(ins[0].b)[0]; check('UI: envio com 2 avaliadores, cids, versão', row.itens_brutos && row.itens_brutos.avaliador_1 && row.itens_brutos.avaliador_2 && row.cids[0] === 'G80' && row.versao_app === 'funcio_v3_2av_r1' && row.classificacao === 'Grave', JSON.stringify({ cls: row.classificacao, bruto: row.escore_bruto, fuzzy: row.escore_fuzzy, itens: row.itens_preenchidos, v: row.versao_app })); }
+if (ins[0]) { const row = JSON.parse(ins[0].b)[0]; check('UI: envio com 2 avaliadores, cids, versão', row.itens_brutos && row.itens_brutos.avaliador_1 && row.itens_brutos.avaliador_2 && row.cids[0] === 'G80' && row.versao_app === 'funcio_v3_2av_r2' && row.classificacao === 'Grave', JSON.stringify({ cls: row.classificacao, bruto: row.escore_bruto, fuzzy: row.escore_fuzzy, itens: row.itens_preenchidos, v: row.versao_app })); }
 // incompleto não envia
 await page.evaluate(() => sessionStorage.clear());
 await page.reload(); await page.waitForFunction(() => typeof calcScores === 'function');

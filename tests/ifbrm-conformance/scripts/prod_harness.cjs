@@ -11,12 +11,12 @@ function cut(src, start) { // do índice start até o fim do bloco {...}/[...] b
 }
 function load(appPath) {
   const html = fs.readFileSync(appPath, 'utf8');
-  const names = ['IFBRM', 'DISC', 'ITEM_MIN_AGE', 'AGE_ORDER', 'ITEM_MIN_MONTHS', 'PONDERACAO', 'METODO', 'MATRIZ_TXT', 'FZ_DOMS_PUB', 'FZ_TIPO', 'FZ_AUX', 'FZ_COND', 'DOM_OFICIAL'];
-  const fns = ['gv', 'gb', 'scoreAv', 'isDisc', 'itemApplies', 'calcScores', 'getRegua', 'classifyBySum', 'classificarCompleto', 'pondThresholdMet', 'applyPonderacao', 'matrizFuzzyModel', 'idadeEfetiva', 'faixaDeIdade', 'faixaAtual', 'itemAplicaAtual'];
+  const names = ['IFBRM', 'DISC', 'ITEM_MIN_AGE', 'AGE_ORDER', 'ITEM_MIN_MONTHS', 'PONDERACAO', 'METODOLOGIA', 'METODO', 'AVISO_METODOLOGICO', 'MATRIZ_TXT', 'FZ_DOMS_PUB', 'FZ_TIPO', 'FZ_AUX', 'FZ_COND', 'DOM_OFICIAL'];
+  const fns = ['gv', 'gb', 'scoreAv', 'isDisc', 'itemApplies', 'calcScores', 'getRegua', 'classifyBySum', 'classificarCompleto', 'pondThresholdMet', 'applyPonderacao', 'matrizFuzzyModel', 'idadeEfetiva', 'faixaDeIdade', 'faixaAtual', 'itemAplicaAtual', 'refMetodologicaLinhas', 'buildEmailDominios'];
   let code = 'const S={data:{},scoreCache:null};\n';
   for (const n of names) { const k = html.indexOf('const ' + n + '='); if (k < 0) throw new Error('não achei const ' + n); code += cut(html, k) + '\n'; }
   for (const n of fns) { const k = html.indexOf('function ' + n + '('); if (k < 0) throw new Error('não achei function ' + n); code += cut(html, k) + '\n'; }
-  code += 'this.__api={S,IFBRM,DISC,ITEM_MIN_AGE,PONDERACAO,calcScores,getRegua,classifyBySum,classificarCompleto,applyPonderacao,itemApplies,isDisc,matrizFuzzyModel,METODO,MATRIZ_TXT,DOM_OFICIAL,ITEM_MIN_MONTHS,idadeEfetiva,faixaDeIdade,faixaAtual,itemAplicaAtual};';
+  code += 'this.__api={S,IFBRM,DISC,ITEM_MIN_AGE,PONDERACAO,calcScores,getRegua,classifyBySum,classificarCompleto,applyPonderacao,itemApplies,isDisc,matrizFuzzyModel,METODO,MATRIZ_TXT,DOM_OFICIAL,ITEM_MIN_MONTHS,METODOLOGIA,AVISO_METODOLOGICO,refMetodologicaLinhas,buildEmailDominios,idadeEfetiva,faixaDeIdade,faixaAtual,itemAplicaAtual};';
   const ctx = vm.createContext({}); vm.runInContext(code, ctx);
   return ctx.__api;
 }

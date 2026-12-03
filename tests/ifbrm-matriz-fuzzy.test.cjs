@@ -185,7 +185,7 @@ test('M-11 matriz consistente com o somatório das atividades discriminantes (mo
 test('M-12 legenda metodológica e versão no modelo', () => {
   const { m } = setup({ base: 100 });
   assert.equal(m.txt.legendaND, 'Atividade não discriminante: não integra diretamente o somatório final, mas pode influenciar a revalorização pelo Fuzzy.');
-  assert.equal(m.metodo.versao, 'funcio_v3_2av_r1');
+  assert.equal(m.metodo.versao, 'funcio_v3_2av_r2');
   assert.doesNotMatch(JSON.stringify(m.txt), /\(informativa\)/);
 });
 

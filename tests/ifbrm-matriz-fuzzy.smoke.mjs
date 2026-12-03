@@ -59,7 +59,7 @@ const sum = i => sd.reduce((a, v) => a + v[i], 0);
 check('UI: Σ subtotais discriminantes = somatório do motor (Av1/Av2, Original/Fuzzy)', JSON.stringify([sum(0), sum(1), sum(2), sum(3)]) === JSON.stringify(ui.raw), JSON.stringify([sum(0), sum(1), sum(2), sum(3)]) + ' vs ' + JSON.stringify(ui.raw));
 check('UI: linha de somatório final = motor', JSON.stringify(ui.tot.slice(-4).map(Number)) === JSON.stringify(ui.raw));
 check('UI: motivos de acionamento por avaliador (domínios relevantes D3 e D5)', /Avaliador 1:.*Visual.*D3 e D5.*ACIONADO/.test(ui.motivos) && /Avaliador 2:.*Visual.*D3 e D5.*ACIONADO.*a pessoa já não enxergava ao nascer/s.test(ui.motivos), ui.motivos.replace(/\n/g, ' | ').slice(0, 300));
-check('UI: versão metodológica exibida', /funcio_v3_2av_r1/.test(ui.text));
+check('UI: versão metodológica exibida', /funcio_v3_2av_r2/.test(ui.text));
 check('UI: dois impedimentos nos motivos (principal Físico e segundo Visual) e domínio D3 comum sem duplicar', /Impedimento principal Físico/.test(ui.motivos) && /Segundo impedimento Visual/.test(ui.motivos) && ui.mm.dominios.flatMap(d => d.linhas).length === new Set(ui.mm.dominios.flatMap(d => d.linhas.map(l => l.id))).size);
 // Tela do impedimento: segundo impedimento é escolha explícita (nunca inferido)
 const selUi = await page.evaluate(() => {

@@ -86,7 +86,7 @@ test('sucesso: 1 insert com cids, versão do payload, sem texto livre; mensagem 
   const row = JSON.parse(r[0].body)[0];
   assert.deepEqual(row.cids, ['G82', 'I69']);
   assert.equal(row.cid_principal, 'G82');
-  assert.equal(row.versao_app, 'funcio_v3_2av_r1');
+  assert.equal(row.versao_app, 'funcio_v3_2av_r2');
   assert.notEqual(row.classificacao, 'Incompleto');
   assert.ok(!r[0].body.includes('TEXTO-LIVRE-SECRETO'), 'texto livre não é enviado');
   assert.ok(!('email' in row));

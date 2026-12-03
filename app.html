@@ -650,7 +650,59 @@ function calcScores(){
 
 // D-051/D3-A: modelo de APRESENTAÇÃO da matriz Pontuação Original × Pontuação Fuzzy (UI e PDF).
 // Não calcula pontuação: só reorganiza o que o motor devolveu (av[n].matriz, subtotais, fuzzyInfo, rawSum, fuzzySum).
-const METODO={versao:'funcio_v3_2av_r1',metodologia:'GTI-Anexo-II+ajustes-2026-12'};
+// D-080: identificação explícita da metodologia de CADA novo resultado. Cada elemento tem versão própria; mudar uma regra exige nova versão (ver tests/ifbrm-versionamento.test.cjs,
+// que fixa o hash das regras). Registros anteriores (`funcio_v3_2av`, `funcio_v3_2av_r1`) NÃO são reatribuídos: mantêm o rótulo com que foram gerados.
+// Funcio é ferramenta auxiliar independente: não é implementação oficial nem homologada do IFBrM.
+const METODOLOGIA={
+  id:'funcio-ifbrm-aux-r2',
+  versao_app:'funcio_v3_2av_r2',
+  natureza:'ferramenta auxiliar de avaliação da funcionalidade; implementação independente, não oficial e não homologada',
+  modalidade:'2 avaliadores independentes',
+  motor:'motor-2026.12-r2',
+  matriz:'ifbrm-57-atividades-r1',
+  discriminantes:'apendice2-2024-quadro4-r1',
+  reguas:'apendice2-2024-quadro3-r1',
+  fuzzy:{versao:'fuzzy-d3a-2imp-r1',operando:'todas as atividades aplicáveis do domínio relevante',impedimentos:'principal + segundo opcional (escolha do avaliador)',sobreposicao:'mínimo único por domínio, a partir das pontuações originais',gatilho_mental:'25 ou 50'},
+  ponderacao:{versao:'pond-cenario01-bruta-r1',logica:'cenário 01',operando:'pontuação original dos avaliadores',impedimento:'principal'},
+  idade:{versao:'idade-efetiva-r1',aplicabilidade:'idade mínima documentada por atividade (meses)',conjunto_reduzido:'pontuação apresentada, sem classificação de gravidade'},
+  completude:'todas as atividades aplicáveis, 2 avaliadores, valores 25/50/75/100',
+  referencias:[
+    'GTI — IFBrM com ajustes, relatório final (13/10/2021)',
+    'Apêndice II — Instrumento de Funcionalidade Brasileiro Modificado, GT de Avaliação Biopsicossocial Unificada (24/05/2024)',
+    'Piloto no Piauí — Produto 05 (2024)',
+    'Volume 3, MDHC (2026): idades mínimas e atividades discriminantes',
+  ],
+  provisorias:[
+    'Régua do impedimento principal quando há dois impedimentos (D-075)',
+    'Sobreposição de domínios no Fuzzy: mínimo único por domínio, calculado sobre as pontuações originais (D-074)',
+    'Fuzzy sobre todas as atividades aplicáveis do domínio relevante; somatório final só das discriminantes (D-066; confirmação institucional pendente)',
+    'Gatilho Mental/Psicossocial: pontuação 25 ou 50 (o GTI de 2021 diz "menor que 50")',
+    'Ponderação: cenário 01 sobre a pontuação original (confirmação institucional pendente)',
+    'Matriz de 57 atividades (as 14 sem ficha no Volume 3 foram mantidas)',
+    'Sem classificação quando o conjunto discriminante aplicável à idade difere do validado para a régua (D-079)',
+    'Textos de apoio ao nível 75 aguardam revisão médico-pericial',
+  ],
+};
+const METODO={versao:METODOLOGIA.versao_app,metodologia:METODOLOGIA.id};
+const AVISO_METODOLOGICO='O Funcio é uma ferramenta auxiliar de avaliação da funcionalidade. Os resultados são calculados a partir das informações fornecidas pelos avaliadores, conforme a metodologia identificada neste documento. Não substituem a avaliação biopsicossocial por equipe multiprofissional e interdisciplinar nem constituem reconhecimento oficial da deficiência ou decisão sobre elegibilidade a direitos e benefícios.';
+// Referência metodológica (identificada separadamente do aviso): linhas de texto para tela e PDF.
+function refMetodologicaLinhas(){
+  const M=METODOLOGIA;
+  return [
+    `Metodologia: ${M.id} · aplicativo ${M.versao_app} · motor ${M.motor} · ${M.modalidade}.`,
+    `Versões — matriz: ${M.matriz}; discriminantes: ${M.discriminantes}; réguas: ${M.reguas}; Fuzzy: ${M.fuzzy.versao}; ponderação: ${M.ponderacao.versao}; idade/aplicabilidade: ${M.idade.versao}.`,
+    `Referências documentais: ${M.referencias.join('; ')}.`,
+    `Decisões metodológicas provisórias: ${M.provisorias.map((t,i)=>`(${i+1}) ${t}`).join('; ')}.`,
+    `Natureza: ${M.natureza}.`,
+  ];
+}
+function avisoMetodologicoHtml(){
+  return `<div class="abox" id="aviso-metodologico" style="margin:14px 0;border-left-color:#64748b;background:#f8fafc;font-size:12px">
+    <div style="font-weight:800;margin-bottom:4px">Aviso metodológico</div><div id="aviso-texto">${esc(AVISO_METODOLOGICO)}</div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Referência metodológica</summary>
+    <div id="ref-metodologica" style="margin-top:6px">${refMetodologicaLinhas().map(l=>`<div style="margin-bottom:4px">${esc(l)}</div>`).join('')}</div></details>
+  </div>`;
+}
 const MATRIZ_TXT={
   legendaND:'Atividade não discriminante: não integra diretamente o somatório final, mas pode influenciar a revalorização pelo Fuzzy.',
   legendaRev:'* Atividade revalorizada pelo Fuzzy (a pontuação original é preservada). Pontuação Fuzzy = menor pontuação entre as atividades aplicáveis do domínio relevante, incluídas as não discriminantes.',
@@ -1205,6 +1257,7 @@ const SCREENS=[
 {nav:'Dados básicos',render:()=>`
 <div class="pg-title">Dados da avaliação</div>
 <div class="pg-sub">Nome e CPF não são solicitados. Preencha apenas as informações abaixo para o cálculo correto da régua de classificação. O IFBrM é aplicado por <strong>dois avaliadores</strong>, que pontuam de forma separada e independente; a classificação usa a soma dos dois sobre as atividades discriminantes da faixa etária.</div>
+<div class="abox" style="max-width:520px;margin-bottom:14px;border-left-color:#64748b;background:#f8fafc;font-size:12px">${esc(AVISO_METODOLOGICO)}</div>
 <div class="fg" style="max-width:520px">
   <div>
     <label>Idade efetiva do avaliado * <span style="font-weight:400;color:#6b7280">(não é solicitada a data de nascimento)</span></label>
@@ -1423,6 +1476,7 @@ ${renderIFBRM([6])}`},
   }else{
     h+=`<div class="abox err">Avaliação incompleta — a conclusão exige pontuação válida (25, 50, 75 ou 100) de <strong>todas as atividades aplicáveis</strong> pelos <strong>dois avaliadores</strong>. Faltam ${calcScores().aplicTotal-calcScores().aplicValidas} de ${calcScores().aplicTotal} pontuações (${[1,2].map(n=>{const x=calcScores().completude.av[n];return `Avaliador ${n}: ${x.naoRespondidas.length} não respondida${x.naoRespondidas.length===1?'':'s'}${x.invalidas.length?`, ${x.invalidas.length} inválida${x.invalidas.length===1?'':'s'}`:''}`;}).join('; ')}).</div>`;
   }
+  h+=avisoMetodologicoHtml();
   h+=`<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:10px">Escore por domínio</div>
   <div class="result-grid">`;
   IFBRM.forEach((d,di)=>{
@@ -1491,7 +1545,7 @@ function buildPayload(){
   const itens={},itens2={};
   IFBRM.forEach(d=>d.items.forEach(it=>{if(ag&&!itemAplicaAtual(it.id))return;const v=S.data[it.id];if(v!==undefined&&v!=='')itens[it.id]=v;const w=S.data['av2_'+it.id];if(w!==undefined&&w!=='')itens2[it.id]=w;}));
   return{
-    meta:{versao:METODO.versao,metodologia:METODO.metodologia,gerado_em:new Date().toISOString()},
+    meta:{versao:METODO.versao,metodologia:METODO.metodologia,metodologia_detalhe:METODOLOGIA,aviso:AVISO_METODOLOGICO,gerado_em:new Date().toISOString()},
     perfil:{faixa_etaria:ag,idade_efetiva:calcScores().idade?{anos:calcScores().idade.anos,meses:calcScores().idade.meses}:null,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,tipo_segundo:calcScores().segundo,cids:getCids()},
     resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls||'Incompleto',classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,atividades_aplicaveis:calcScores().completude.aplicaveis,status_classificacao:clsFinal?'emitida':(calcScores().completo?(calcScores().conjunto.validado?'nao_emitida_tipo_ausente':'nao_emitida_conjunto_discriminante_reduzido'):'nao_emitida_incompleta'),conjunto_discriminante:{aplicaveis:calcScores().conjunto.aplicaveis,validados:calcScores().conjunto.validados},avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
     escores_dominio:ds,
@@ -1576,15 +1630,20 @@ async function submitOptIn(email){
     return true;
   }catch(e){console.error('registrar_contato',e&&e.message);return false;}
 }
+// D-081: `dominios[].nome` é só texto de exibição do e-mail (função send-resultado: `str(nome,40)` DESCARTA nomes com mais de 40 caracteres, e o nome oficial do D7 tem 45).
+// O identificador estável é `id`/`dominio`; `nome` é limitado a 40 caracteres (com reticências) e `nome_oficial` leva o texto completo (ignorado pela função atual).
+function buildEmailDominios(ds){
+  return DOM_OFICIAL.map((nome_oficial,di)=>{
+    const dsc=ds?.['d'+(di+1)];
+    const nome=nome_oficial.length>40?nome_oficial.slice(0,39)+'…':nome_oficial;
+    return{id:'d'+(di+1),dominio:di+1,nome,nome_oficial,soma:dsc?.sum||null};
+  });
+}
 async function sendResultadoEmail(email,payload){
   if(!email||!email.includes('@'))return;
   const{ds,rawSum,fuzzySum,types}=payload._scores||{};
   const cls=payload.resultado?.classificacao||'Incompleto';
-  const domNames=DOM_OFICIAL;
-  const dominios=domNames.map((nome,di)=>{
-    const dsc=ds?.['d'+(di+1)];
-    return{nome,soma:dsc?.sum||null};
-  });
+  const dominios=buildEmailDominios(ds);
   const resultado={
     classificacao:cls,
     cls_antes:payload.resultado?.classificacao_antes_ponderacao||null,
@@ -1860,6 +1919,21 @@ function gerarPDF(mode){
     }
   }
 
+  // ── AVISO E REFERÊNCIA METODOLÓGICA (D-080; modos completo e resumido) ──
+  {
+    doc.setFontSize(8);doc.setFont('helvetica','normal');
+    const avisoL=doc.splitTextToSize(AVISO_METODOLOGICO,cw);
+    doc.setFontSize(7);
+    const refL=refMetodologicaLinhas().flatMap(t=>doc.splitTextToSize(t,cw));
+    const need=7+avisoL.length*3.7+3+7+refL.length*3.1+4;
+    if(y+need>262){doc.addPage();y=18;}
+    section('Aviso metodológico');
+    doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(40,40,40);
+    doc.text(avisoL,ml,y);y+=avisoL.length*3.7+3;
+    section('Referência metodológica');
+    doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor(70,70,70);
+    doc.text(refL,ml,y);y+=refL.length*3.1+4;
+  }
   // ── RODAPÉ LGPD ──
   if(matrizImpressa&&y>262){doc.addPage();y=18;}
   y=Math.max(y,270);
