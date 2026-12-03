@@ -540,15 +540,19 @@ function scoreAv(av,id){const v=av===1?S.data[id]:S.data['av2_'+id];return(v===2
 function calcScores(){
   if(S.scoreCache)return S.scoreCache;
   const _ag=gv('faixa');
-  // Norma (Produto 05 / D-030): Fuzzy, Ponderação e régua usam só o impedimento PRIMÁRIO.
+  // D-073 (substitui D-030): o Fuzzy considera os DOIS impedimentos mais relevantes (GTI impr. 20; Apêndice II impr. 9),
+  // escolhidos pelo avaliador (principal obrigatório se houver mais de um tipo; segundo opcional; nenhuma inferência por CID ou pontuação).
+  // Régua e Ponderação continuam vinculadas ao impedimento PRINCIPAL (interpretação provisória: documentos silenciam sobre a régua com dois impedimentos).
   const marcados=['C1','C2','C3','C4','C5'].filter(t=>gb(t));
   const primario=marcados.length===1?marcados[0]:(marcados.includes(gv('tipo_prim'))?gv('tipo_prim'):null);
-  const types=primario?[primario]:[];
+  const types=primario?[primario]:[];                       // régua e ponderação
+  const segundo=(primario&&marcados.length>1&&marcados.includes(gv('tipo_seg'))&&gv('tipo_seg')!==primario)?gv('tipo_seg'):null;
+  const fuzzyTypes=primario?(segundo?[primario,segundo]:[primario]):[];   // Fuzzy
   const semPrimario=marcados.length>1&&!primario;
   // ─── Fuzzy (Apêndice II do GT, item 3.1): nos domínios relevantes do tipo de impedimento,
   // presente qualquer condição, cada domínio relevante recebe a sua MENOR pontuação.
   // Aplicado separadamente a cada avaliador (premissa registrada em docs/DECISIONS.md).
-  const FUZZY_DOMS={C1:[2,3],C2:[1,6],C3:[2,4],C4:[0,5],C5:[5,6]};
+  const FUZZY_DOMS=FZ_DOMS_PUB;
   const EMBLEM={
     C1:()=>gb('fz_C1_cad')||gb('fz_C1_nohelp'),
     C2:()=>gb('fz_C2_early')||gb('fz_C2_nohelp'),
@@ -568,7 +572,9 @@ function calcScores(){
     const minScore={};
     // D-051/D3-A: `fuzzyInfo` apenas EXPÕE por que o Fuzzy atuou (mesmos predicados; nenhum cálculo novo).
     const fuzzyInfo=[];
-    types.forEach(t=>{
+    // Todos os mínimos saem das pontuações ORIGINAIS (allSc), nunca de valores já revalorizados: sem efeito em cascata.
+    // Domínio comum aos dois impedimentos (ex.: D3 em Físico+Visual): um único mínimo por domínio (o menor entre os propostos), sem duplicar atividades nem somatórios.
+    fuzzyTypes.forEach(t=>{
       const doms=(FUZZY_DOMS[t]||[]).filter(di=>allSc[di].length>0);
       const motivoAuto=di=>allSc[di].some(v=>v===25||v===50)?'baixo':(allSc[di].every(v=>v===75)?'todas75':null);
       const autoTrigger=doms.some(di=>motivoAuto(di)!==null);
@@ -579,7 +585,7 @@ function calcScores(){
           if(minScore[di]===undefined||m<minScore[di])minScore[di]=m;
         });
       }
-      fuzzyInfo.push({tipo:t,dominiosRelevantes:doms.map(di=>di+1),ativado:!!(autoTrigger||emblTrigger),
+      fuzzyInfo.push({tipo:t,papel:t===primario?'principal':'segundo',dominiosRelevantes:doms.map(di=>di+1),ativado:!!(autoTrigger||emblTrigger),
         motivosAuto:doms.filter(di=>motivoAuto(di)!==null).map(di=>({dominio:di+1,motivo:motivoAuto(di)})),
         emblematico:!!emblTrigger,
         condicoes:Object.keys(S.data).filter(k=>k.startsWith('fz_'+t+'_')&&S.data[k]===true)});
@@ -617,7 +623,7 @@ function calcScores(){
   // pois a régua oficial pressupõe a soma completa de 2 avaliadores.
   const completo=!!_ag&&total>0&&filled===total&&!semPrimario;
   const fuzzyAtivos=Object.keys(S.data).filter(k=>k.startsWith('fz_')&&S.data[k]===true);
-  return S.scoreCache={ds,rawSum,fuzzySum,filled,total,completo,av,types,marcados,primario,semPrimario,fuzzyAtivos,fuzzyDomMinScore:av[1].minScore};
+  return S.scoreCache={ds,rawSum,fuzzySum,filled,total,completo,av,types,fuzzyTypes,marcados,primario,segundo,semPrimario,fuzzyAtivos,fuzzyDomMinScore:av[1].minScore};
 }
 
 // D-051/D3-A: modelo de APRESENTAÇÃO da matriz Pontuação Original × Pontuação Fuzzy (UI e PDF).
@@ -629,13 +635,16 @@ const MATRIZ_TXT={
   legendaSoma:'O somatório final usa apenas as atividades discriminantes, com a Pontuação Fuzzy. A soma das atividades não discriminantes é apresentada apenas para conferência; essas atividades podem influenciar a revalorização pelo Fuzzy.',
 };
 const DOM_OFICIAL=['Aprendizagem e aplicação de conhecimento','Comunicação','Mobilidade','Cuidados pessoais','Vida doméstica','Educação, trabalho e vida econômica','Relações, vida comunitária, social e política']; // nomenclatura oficial do instrumento (idêntica a IFBRM[i].dom sem o prefixo numérico)
+const FZ_DOMS_PUB={C1:[2,3],C2:[1,6],C3:[2,4],C4:[0,5],C5:[5,6]}; // domínios relevantes (índice 0-based) por impedimento (GTI impr. 21–22)
 const FZ_TIPO={C1:'Físico',C2:'Auditivo',C3:'Visual',C4:'Intelectual',C5:'Mental/Psicossocial'};
+const FZ_AUX='não dispõe do auxílio de terceiros sempre que necessário'; // GTI impr. 21–22 (aspecto 3: "indisponibilidade de auxílio de terceiros")
+// Formulação documental (GTI impr. 21–22, quadros por impedimento). Os identificadores fz_* são estáveis; o texto é só de exibição.
 const FZ_COND={
-  fz_C1_cad:'desloca-se exclusivamente em cadeira de rodas',fz_C1_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
-  fz_C2_early:'surdez antes dos 6 anos de idade',fz_C2_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
-  fz_C3_born:'cegueira congênita',fz_C3_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
-  fz_C4_alone:'não consegue ficar sozinho com segurança',fz_C4_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
-  fz_C5_disc:'discriminado por transtorno mental (restringe a participação social)',fz_C5_nohelp:'não dispõe de auxílio de terceiros sempre que necessário',
+  fz_C1_cad:'desloca-se exclusivamente em cadeira de rodas',fz_C1_nohelp:FZ_AUX,
+  fz_C2_early:'a surdez ocorreu antes dos 6 anos',fz_C2_nohelp:FZ_AUX,
+  fz_C3_born:'a pessoa já não enxergava ao nascer',fz_C3_nohelp:FZ_AUX,
+  fz_C4_alone:'não consegue ficar sozinho em segurança, não sendo capaz de gerenciar seus próprios cuidados de saúde, alimentação e higiene básicos, de forma satisfatória',fz_C4_nohelp:FZ_AUX,
+  fz_C5_disc:'a pessoa é discriminada em decorrência de um transtorno mental e essa condição invalida suas próprias escolhas, restringindo sua participação social',fz_C5_nohelp:FZ_AUX,
 };
 function matrizFuzzyModel(){
   const c=calcScores();
@@ -643,7 +652,7 @@ function matrizFuzzyModel(){
   IFBRM.forEach(d=>d.items.forEach(it=>{const m=String(it.label).match(/^(\S+)\s+(.*)$/);meta[it.id]={oficial:m?m[1]:it.id,nome:m?m[2]:it.label,cif:it.code||''};}));
   const dominios=IFBRM.map((d,di)=>({dominio:di+1,titulo:d.dom.replace(/^\d+\.\s*/,''),linhas:[],
     sub:{1:c.av[1].subtotais[di],2:c.av[2].subtotais[di]},
-    relevante:{1:false,2:false},acionado:{1:false,2:false}}));
+    relevante:{1:false,2:false},acionado:{1:false,2:false},impedimentos:{1:[],2:[]}}));
   const m2={};c.av[2].matriz.forEach(r=>{m2[r.id]=r;});
   c.av[1].matriz.forEach(r=>{
     const q=m2[r.id]||{original:null,fuzzy:null,revalorizada:false};
@@ -653,21 +662,23 @@ function matrizFuzzyModel(){
   const motivos={1:[],2:[]};
   [1,2].forEach(n=>{
     const infos=c.av[n].fuzzyInfo;
-    if(!infos.length){motivos[n].push(c.semPrimario?'Impedimento primário não definido: o Fuzzy não foi aplicado.':'Nenhum tipo de impedimento selecionado: o Fuzzy não se aplica.');return;}
+    if(!infos.length){motivos[n].push(c.semPrimario?'Impedimento principal não definido: o Fuzzy não foi aplicado.':'Nenhum tipo de impedimento selecionado: o Fuzzy não se aplica.');return;}
     infos.forEach(f=>{
-      f.dominiosRelevantes.forEach(d=>{dominios[d-1].relevante[n]=true;if(f.ativado)dominios[d-1].acionado[n]=true;});
+      f.dominiosRelevantes.forEach(d=>{dominios[d-1].relevante[n]=true;if(f.ativado)dominios[d-1].acionado[n]=true;dominios[d-1].impedimentos[n].push({tipo:f.tipo,papel:f.papel,acionado:f.ativado});});
       const doms=f.dominiosRelevantes.map(d=>'D'+d).join(' e ')||'nenhum com atividade pontuada';
-      const cab=`Impedimento ${FZ_TIPO[f.tipo]||f.tipo} (domínios relevantes: ${doms}): `;
-      if(!f.ativado){motivos[n].push(cab+'Fuzzy NÃO acionado (nenhuma pontuação 25 ou 50 em atividade do domínio relevante; nem todas as atividades aplicáveis de um domínio relevante com 75; nenhuma situação emblemática; nenhuma condição de auxílio de terceiros marcada).');return;}
+      const cab=`${f.papel==='segundo'?'Segundo impedimento':'Impedimento principal'} ${FZ_TIPO[f.tipo]||f.tipo} (domínios relevantes: ${doms}): `;
+      if(!f.ativado){motivos[n].push(cab+'Fuzzy NÃO acionado (nenhuma pontuação 25 ou 50 em atividade do domínio relevante; nem todas as atividades aplicáveis de um domínio relevante com 75; nenhuma situação emblemática; nenhuma indisponibilidade de auxílio de terceiros marcada).');return;}
       const r=[];
       f.motivosAuto.forEach(m=>r.push(m.motivo==='baixo'?`pontuação 25 ou 50 em atividade do domínio relevante D${m.dominio}`:`todas as atividades aplicáveis do domínio relevante D${m.dominio} pontuadas com 75`));
       const emb=f.condicoes.filter(k=>!k.endsWith('_nohelp')),aux=f.condicoes.filter(k=>k.endsWith('_nohelp'));
       if(emb.length)r.push('situação emblemática: '+emb.map(k=>FZ_COND[k]||k).join('; '));
-      if(aux.length)r.push('condição de disponibilidade de auxílio de terceiros: '+aux.map(k=>FZ_COND[k]||k).join('; '));
+      if(aux.length)r.push('indisponibilidade de auxílio de terceiros: '+aux.map(k=>FZ_COND[k]||k).join('; '));
       motivos[n].push(cab+'Fuzzy ACIONADO por '+r.join('; ')+'.');
     });
   });
-  return{dominios,motivos,metodo:METODO,txt:MATRIZ_TXT,
+  const imp={principal:c.primario?FZ_TIPO[c.primario]:null,segundo:c.segundo?FZ_TIPO[c.segundo]:null};
+  const relevantes=c.av[1].fuzzyInfo.map(f=>`${f.papel==='segundo'?'Segundo impedimento':'Impedimento principal'} ${FZ_TIPO[f.tipo]||f.tipo}: ${(FZ_DOMS_PUB[f.tipo]||[]).map(i=>'D'+(i+1)+' '+DOM_OFICIAL[i]).join(' e ')}`);
+  return{dominios,motivos,impedimentos:imp,relevantes,metodo:METODO,txt:MATRIZ_TXT,
     totais:{1:{original:c.av[1].rawSum,fuzzy:c.av[1].fuzzySum},2:{original:c.av[2].rawSum,fuzzy:c.av[2].fuzzySum}}};
 }
 
@@ -995,7 +1006,15 @@ function toggleC(k,el){
   const v=!gb(k);sv(k,v);
   el.classList.toggle('sel',v);
   el.querySelector('input').checked=v;
+  if(/^C[1-5]$/.test(k)){ // tipo desmarcado deixa de poder ser principal/segundo; o segundo nunca é inferido
+    if(!v&&gv('tipo_prim')===k)sv('tipo_prim','');
+    if(!v&&gv('tipo_seg')===k)sv('tipo_seg','');
+    render();
+  }
 }
+// D-073: impedimento principal e segundo impedimento são escolhas explícitas do avaliador (sem inferência por CID ou pontuação).
+function setPrim(k){sv('tipo_prim',k);if(gv('tipo_seg')===k)sv('tipo_seg','');render();}
+function setSeg(k){sv('tipo_seg',k);render();}
 function setScore(k,v,el){
   sv(k,v);
   el.closest('.db-row').querySelectorAll('.db').forEach(b=>{b.className='db';});
@@ -1032,7 +1051,7 @@ function buildAlerts(){
   const alerts=[];
   const{ds,filled}=calcScores();
   const{total:_tot,completo:_comp}=calcScores();
-  if(calcScores().semPrimario)alerts.push({t:'w',m:'Mais de um tipo de impedimento marcado sem definir o impedimento primário. Sem ele não há classificação.'});
+  if(calcScores().semPrimario)alerts.push({t:'w',m:'Mais de um tipo de impedimento marcado sem definir o impedimento principal. Sem ele não há classificação.'});
   if(!_comp)alerts.push({t:'w',m:`Pontuações das atividades discriminantes: ${filled} de ${_tot} (2 avaliadores). Sem todas não há classificação.`});
   if(gb('C3')&&(S.data['i11']===100||S.data['av2_i11']===100))alerts.push({t:'w',m:'Deficiência Visual marcada, mas item "Observar" pontuado como Independente (100). Verifique.'});
   if(gb('C2')&&(S.data['i12']===100||S.data['av2_i12']===100))alerts.push({t:'w',m:'Deficiência Auditiva marcada, mas item "Ouvir" pontuado como Independente (100). Verifique.'});
@@ -1147,7 +1166,7 @@ const SCREENS=[
 // 1 — TIPO DE IMPEDIMENTO
 {nav:'Tipo de impedimento',render:()=>{
   let h=`<div class="pg-title">Tipo de impedimento</div>
-  <div class="pg-sub">Marque o(s) tipo(s) de deficiência ou impedimento identificados. A seleção influencia o cálculo do Escore Ajustado (método Fuzzy). Se marcar mais de um, indique abaixo o <strong>impedimento primário</strong>: os dois avaliadores devem concordar nele, e só ele entra no Fuzzy, na Ponderação e na régua.</div>
+  <div class="pg-sub">Marque o(s) tipo(s) de deficiência ou impedimento identificados. A seleção influencia o cálculo do Escore Ajustado (método Fuzzy). Se marcar mais de um, indique abaixo o <strong>impedimento principal</strong> (os dois avaliadores devem concordar nele) e, se quiser, um <strong>segundo impedimento</strong>, escolhidos por você, sem inferência automática. O Fuzzy considera apenas esses dois; a régua e a ponderação seguem o impedimento principal (interpretação provisória, os documentos não definem a régua com dois impedimentos).</div>
   <div style="max-width:560px">
   <div class="cg" style="margin-bottom:12px">`;
   const TYPES=[
@@ -1164,7 +1183,11 @@ const SCREENS=[
       <div style="font-size:11px;color:#6b7280">${t.ex}</div></div></div>`;
   });
   h+=`</div>
-  <div style="margin:4px 0 12px"><label>Impedimento primário <span style="font-weight:400;color:#6b7280">(obrigatório se marcar mais de um tipo)</span></label><div class="rg">${TYPES.map(t=>`<div class="ri ${gv('tipo_prim')===t.k?'sel':''}" onclick="selRadio('tipo_prim','${t.k}',this)"><input type="radio" name="tprim" ${gv('tipo_prim')===t.k?'checked':''}>${t.label}</div>`).join('')}</div></div>
+  <div style="margin:4px 0 12px"><label>Impedimento principal <span style="font-weight:400;color:#6b7280">(obrigatório se marcar mais de um tipo)</span></label><div class="rg">${TYPES.filter(t=>gb(t.k)).map(t=>`<div class="ri ${gv('tipo_prim')===t.k?'sel':''}" onclick="setPrim('${t.k}')"><input type="radio" name="tprim" ${gv('tipo_prim')===t.k?'checked':''}>${t.label}</div>`).join('')||'<div class="field-hint">Marque os tipos acima.</div>'}</div></div>
+  ${TYPES.filter(t=>gb(t.k)).length>1?`<div style="margin:4px 0 12px"><label>Segundo impedimento <span style="font-weight:400;color:#6b7280">(opcional; entra no Fuzzy junto com o principal)</span></label><div class="rg">
+    <div class="ri ${!gv('tipo_seg')?'sel':''}" onclick="setSeg('')"><input type="radio" name="tseg" ${!gv('tipo_seg')?'checked':''}>Nenhum</div>
+    ${TYPES.filter(t=>gb(t.k)&&t.k!==gv('tipo_prim')).map(t=>`<div class="ri ${gv('tipo_seg')===t.k?'sel':''}" onclick="setSeg('${t.k}')"><input type="radio" name="tseg" ${gv('tipo_seg')===t.k?'checked':''}>${t.label}</div>`).join('')}</div>
+    <div class="field-hint">Os demais tipos marcados são apenas registrados e não entram no Fuzzy.</div></div>`:''}
   <div class="ci ${gb('C_nenhum')?'sel':''}" onclick="toggleC('C_nenhum',this)" style="margin-top:4px">
     <input type="checkbox" ${gb('C_nenhum')?'checked':''}>
     <div><div style="font-weight:700">Não se trata de pessoa com impedimento</div>
@@ -1218,7 +1241,7 @@ ${renderIFBRM([6])}`},
 
 // 7 — FUZZY
 {nav:'Critérios Fuzzy',render:()=>{
-  const{types,semPrimario}=calcScores();
+  const{fuzzyTypes:types,primario,semPrimario}=calcScores();
   const INFO={
     C1:{label:'Deficiência Física',doms:'D3 (Mobilidade) + D4 (Cuidados pessoais)',
         conds:[{k:'fz_C1_cad',l:'Desloca-se exclusivamente em cadeira de rodas'},{k:'fz_C1_nohelp',l:'Não dispõe de auxílio de terceiros sempre que necessário'}]},
@@ -1234,7 +1257,7 @@ ${renderIFBRM([6])}`},
   let h=`<div class="pg-title">Critérios de sensibilização Fuzzy</div>
   <div class="pg-sub">O método Fuzzy sensibiliza o cálculo nos domínios mais afetados por cada tipo de deficiência. Verifique e marque os critérios aplicáveis.</div>`;
   if(semPrimario){
-    h+=`<div class="abox err">Mais de um tipo foi marcado. Volte e indique o <strong>impedimento primário</strong>: só ele é considerado no Fuzzy, na Ponderação e na régua.</div>`;
+    h+=`<div class="abox err">Mais de um tipo foi marcado. Volte e indique o <strong>impedimento principal</strong> (e, se quiser, o segundo): só eles entram no Fuzzy; a régua e a ponderação seguem o principal.</div>`;
     return h;
   }
   if(!types.length){
@@ -1247,7 +1270,7 @@ ${renderIFBRM([6])}`},
     const info=INFO[t];if(!info)return;
     const active=info.conds.some(c=>gb(c.k));
     h+=`<div class="fz-type ${active?'active':''}">
-      <div class="fz-label">${info.label}</div>
+      <div class="fz-label">${t===primario?'Impedimento principal':'Segundo impedimento'}: ${info.label}</div>
       <div class="fz-doms">Domínios prevalentes: ${info.doms}</div>`;
     info.conds.forEach(c=>{
       h+=`<div class="ci ${gb(c.k)?'sel':''}" onclick="toggleC('${c.k}',this)" style="margin-bottom:6px">
@@ -1320,7 +1343,7 @@ ${renderIFBRM([6])}`},
   }else if(!ag){
     h+=`<div class="abox">⚠️ Faixa etária não informada — retorne à etapa 1 para classificar pela régua.</div>`;
   }else if(calcScores().completo&&!types.length){
-    h+=`<div class="abox err">Tipo de impedimento não informado — nesta faixa etária a régua depende do tipo de impedimento (primário). Retorne à etapa do impedimento e marque o tipo para obter a classificação.</div>`;
+    h+=`<div class="abox err">Tipo de impedimento não informado — nesta faixa etária a régua depende do tipo do impedimento principal. Retorne à etapa do impedimento e marque o tipo para obter a classificação.</div>`;
   }else{
     h+=`<div class="abox err">Avaliação incompleta — a régua oficial exige as atividades discriminantes pontuadas pelos <strong>dois avaliadores</strong>. Faltam ${total-filled} de ${total} pontuações (Avaliador 1: ${calcScores().av[1].total-calcScores().av[1].filled}; Avaliador 2: ${calcScores().av[2].total-calcScores().av[2].filled}).</div>`;
   }
@@ -1355,7 +1378,7 @@ ${renderIFBRM([6])}`},
       <thead><tr><th style="${th};text-align:left">ID</th><th style="${th};text-align:left">Atividade</th><th style="${th};text-align:center">Discriminante</th><th style="${th}">Av1 Original</th><th style="${th}">Av1 Fuzzy</th><th style="${th}">Av2 Original</th><th style="${th}">Av2 Fuzzy</th></tr></thead>`;
       mm.dominios.forEach(d=>{
         if(!d.linhas.length)return;
-        const tag=n=>d.relevante[n]?(d.acionado[n]?'relevante, Fuzzy acionado':'relevante, Fuzzy não acionado'):'não relevante';
+        const tag=n=>d.relevante[n]?(d.impedimentos[n].map(i=>`${FZ_TIPO[i.tipo]} (${i.papel}): Fuzzy ${i.acionado?'acionado':'não acionado'}`).join('; ')):'não relevante';
         h+=`<tbody data-dominio="${d.dominio}"><tr><td colspan="7" style="padding:6px;background:#f1f5f9;font-weight:800;border-bottom:1px solid #e5e7eb">Domínio ${d.dominio}. ${d.titulo} <span style="font-weight:500;color:#475569">· Av1: ${tag(1)} · Av2: ${tag(2)}</span></td></tr>`;
         d.linhas.forEach(r=>{
           h+=`<tr data-id="${r.oficial}"${r.discriminante?'':' style="color:#6b7280;font-style:italic"'}><td style="${td};text-align:left">${r.oficial}</td><td style="${td};text-align:left">${r.nome}</td><td style="${td};text-align:center">${r.discriminante?'Sim':'Não'}</td><td style="${td}">${og(r.o1)}</td><td style="${td}">${fz(r.f1,r.rev1)}</td><td style="${td}">${og(r.o2)}</td><td style="${td}">${fz(r.f2,r.rev2)}</td></tr>`;

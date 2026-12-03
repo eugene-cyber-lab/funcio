@@ -136,6 +136,7 @@ test('M-09 Fuzzy acionado SÓ por situação emblemática (sem nota 25/50 e sem 
   assert.deepEqual(J(fi.condicoes), ['fz_C1_cad']);
   rowsOf(m, 3).forEach(r => assert.equal(r.f1, 75, `${r.oficial} revalorizado 100→75 pela emblemática`));
   assert.ok(rowsOf(m, 3).some(r => r.o1 === 100 && r.rev1 === true));
+  assert.match(m.motivos[1][0], /^Impedimento principal Físico/);
   assert.match(m.motivos[1][0], /situação emblemática: desloca-se exclusivamente em cadeira de rodas/);
   assert.match(m.motivos[1][0], /D3 e D4/);
 });
@@ -206,10 +207,10 @@ test('M-14 motivos rastreáveis: 25|50, todas 75, emblemática e auxílio de ter
   assert.match(m.motivos[1][0], /todas as atividades aplicáveis do domínio relevante D3 pontuadas com 75/);
   assert.match(m.motivos[1][0], /todas as atividades aplicáveis do domínio relevante D4 pontuadas com 75/);
   ({ m } = setup({ base: 100, flags: { fz_C1_nohelp: true } }));
-  assert.match(m.motivos[1][0], /condição de disponibilidade de auxílio de terceiros: não dispõe de auxílio de terceiros sempre que necessário/);
+  assert.match(m.motivos[1][0], /indisponibilidade de auxílio de terceiros: não dispõe do auxílio de terceiros sempre que necessário/);
   assert.doesNotMatch(m.motivos[1][0], /situação emblemática/, 'auxílio de terceiros não é rotulado como emblemática');
   ({ m } = setup({ base: 100, flags: { fz_C1_cad: true, fz_C1_nohelp: true } }));
-  assert.match(m.motivos[1][0], /situação emblemática: desloca-se exclusivamente em cadeira de rodas; condição de disponibilidade de auxílio/);
+  assert.match(m.motivos[1][0], /situação emblemática: desloca-se exclusivamente em cadeira de rodas; indisponibilidade de auxílio de terceiros/);
   ({ m } = setup({ base: 100 }));
   assert.match(m.motivos[1][0], /NÃO acionado/);
   assert.doesNotMatch(JSON.stringify(m.motivos), /grave|incapaz|dependente/i);

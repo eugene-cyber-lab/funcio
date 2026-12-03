@@ -141,13 +141,15 @@ test('T-FZ-08 matriz de 57 (GTI) vs 43 (V3): atividade 3.2 ausente do V3 muda o 
   const m43 = R.evaluate({ ageYears: 4.9, type: 'FISICO', answers: [a, a], matrix: 'V3_43' });
   assert.equal(m57.total, m43.total, `soma com matriz 57=${m57.total} × matriz 43=${m43.total}: a definição da matriz altera o resultado (app implementa 57)`);
 });
-test('T-FZ-09 dois impedimentos: Fuzzy do GTI considera "os dois mais relevantes"; app considera só o primário (D-030)', { skip: 'Q1/CP-03 pendente: dois impedimentos (D-030 x GTI)' }, () => {
-  const a = withScores(full(100), { '5.6': 50 });  // domínio 5 é relevante ao Visual (secundário), não ao Físico (primário)
+test('T-FZ-09 dois impedimentos: Fuzzy do GTI/Apêndice II considera "os dois mais relevantes" (principal + segundo escolhido pelo avaliador)', () => {
+  const a = withScores(full(100), { '5.6': 50 });  // domínio 5 é relevante ao Visual (segundo), não ao Físico (principal)
   const gti = R.evaluate({ ageYears: 30, type: 'FISICO', secondary: 'VISUAL', answers: [a, a] });
-  const p = H.run(api, { band: '18-59', type: 'FISICO', extraTypes: ['VISUAL'], primary: 'FISICO', answers: [a, a] });
-  assert.equal(p.fuzzySum, gti.total, `app (só primário)=${p.fuzzySum} × GTI (dois impedimentos)=${gti.total}`);
+  const p = H.run(api, { band: '18-59', type: 'FISICO', secondary: 'VISUAL', answers: [a, a] });
+  assert.equal(p.fuzzySum, gti.total, `app (principal+segundo)=${p.fuzzySum} × GTI (dois impedimentos)=${gti.total}`);
+  // sem escolha explícita do segundo (só marcado como "outro"), não há inferência: vale o Fuzzy do principal
+  const so = H.run(api, { band: '18-59', type: 'FISICO', extraTypes: ['VISUAL'], primary: 'FISICO', answers: [a, a] });
+  assert.equal(so.fuzzySum, R.evaluate({ ageYears: 30, type: 'FISICO', answers: [a, a] }).total);
 });
-
 // ───────── Propriedades e comparação em massa (determinística) ─────────
 function scenario(r, band) {
   const pick = () => { const x = r(); return x < 0.55 ? 100 : x < 0.75 ? 75 : x < 0.9 ? 50 : 25; };

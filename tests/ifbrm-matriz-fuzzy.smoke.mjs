@@ -19,7 +19,7 @@ await page.check('#lgpd_chk'); await page.evaluate(() => startApp());
 
 // Avaliação sintética: 18–59, Visual (C1..C5: C3 → D3 e D5), nascida cega (emblemática).
 await page.evaluate(() => {
-  S.data = { faixa: '18-59', C3: true, fz_C3_born: true, sexo: 'F', uf: 'SP' }; S.scoreCache = null;
+  S.data = { faixa: '18-59', C1: true, C3: true, tipo_prim: 'C1', tipo_seg: 'C3', fz_C3_born: true, sexo: 'F', uf: 'SP' }; S.scoreCache = null; // Físico principal + Visual segundo (D3 comum)
   const cyc = [100, 75, 50, 25];
   IFBRM.forEach((d, di) => d.items.forEach((it, k) => {
     if (!itemApplies(it.id, '18-59')) return;
@@ -58,8 +58,19 @@ const sd = ui.subs.filter(s => s.k === 'disc').map(s => s.v.slice(-4).map(Number
 const sum = i => sd.reduce((a, v) => a + v[i], 0);
 check('UI: Σ subtotais discriminantes = somatório do motor (Av1/Av2, Original/Fuzzy)', JSON.stringify([sum(0), sum(1), sum(2), sum(3)]) === JSON.stringify(ui.raw), JSON.stringify([sum(0), sum(1), sum(2), sum(3)]) + ' vs ' + JSON.stringify(ui.raw));
 check('UI: linha de somatório final = motor', JSON.stringify(ui.tot.slice(-4).map(Number)) === JSON.stringify(ui.raw));
-check('UI: motivos de acionamento por avaliador (domínios relevantes D3 e D5)', /Avaliador 1:.*Visual.*D3 e D5.*ACIONADO/.test(ui.motivos) && /Avaliador 2:.*Visual.*D3 e D5.*ACIONADO.*cegueira congênita/s.test(ui.motivos), ui.motivos.replace(/\n/g, ' | ').slice(0, 300));
+check('UI: motivos de acionamento por avaliador (domínios relevantes D3 e D5)', /Avaliador 1:.*Visual.*D3 e D5.*ACIONADO/.test(ui.motivos) && /Avaliador 2:.*Visual.*D3 e D5.*ACIONADO.*a pessoa já não enxergava ao nascer/s.test(ui.motivos), ui.motivos.replace(/\n/g, ' | ').slice(0, 300));
 check('UI: versão metodológica exibida', /funcio_v3_2av_r1/.test(ui.text));
+check('UI: dois impedimentos nos motivos (principal Físico e segundo Visual) e domínio D3 comum sem duplicar', /Impedimento principal Físico/.test(ui.motivos) && /Segundo impedimento Visual/.test(ui.motivos) && ui.mm.dominios.flatMap(d => d.linhas).length === new Set(ui.mm.dominios.flatMap(d => d.linhas.map(l => l.id))).size);
+// Tela do impedimento: segundo impedimento é escolha explícita (nunca inferido)
+const selUi = await page.evaluate(() => {
+  const r = {}; S.data.tipo_seg = ''; S.scoreCache = null; goTo(1);
+  const grp = [...document.querySelectorAll('input[name=tseg]')].length;
+  r.opcoesSegundo = grp; r.segundoInferido = calcScores().segundo;
+  const el = [...document.querySelectorAll('.ri')].find(x => /Visual/.test(x.textContent) && x.querySelector('input[name=tseg]'));
+  el.click(); r.segundoEscolhido = calcScores().segundo; r.fuzzyTypes = calcScores().fuzzyTypes.join(',');
+  S.data.tipo_seg = 'C3'; S.scoreCache = null; goTo(9); return r;
+});
+check('UI: segundo impedimento exige escolha explícita (Nenhum + tipos marcados)', selUi.opcoesSegundo === 2 && selUi.segundoInferido === null && selUi.segundoEscolhido === 'C3' && selUi.fuzzyTypes === 'C1,C3', JSON.stringify(selUi));
 await page.screenshot({ path: OUT + '/matriz-ui.png', fullPage: false });
 await page.locator('#matriz-fuzzy').scrollIntoViewIfNeeded();
 await page.screenshot({ path: OUT + '/matriz-ui-matriz.png' });
