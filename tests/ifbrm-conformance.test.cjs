@@ -82,15 +82,16 @@ test('T-MAT-01 discriminantes por faixa do app == fichas V3 2026 (43 fichas)', (
   }
   assert.deepEqual(bad, []);
 });
-test('T-MAT-02 idade mínima: aplicabilidade por IDADE (V3) == aplicabilidade por FAIXA (app) para todas as idades 0..90', { skip: 'CP-05/Q5 pendente: idade mínima e régua para conjunto reduzido' }, () => {
+test('T-MAT-02 idade mínima: aplicabilidade por IDADE EFETIVA (anos e meses; V3 e GTI) == aplicabilidade no app, para todas as idades 0a0m..90a11m', () => {
   const bad = [];
-  for (let y = 0; y <= 90; y++) {
-    const band = R.bandOfYears(y);
-    const docDisc = R.ALL.filter(k => R.isDisc(k, band) && y >= R.minYears(k)).length;
-    const appDisc = api.DISC[band].filter(id => api.itemApplies(id, band)).length;
-    if (docDisc !== appDisc) bad.push(`${y}a (${band}): discriminantes aplicáveis doc=${docDisc} app=${appDisc}`);
+  for (let m = 0; m < 91 * 12; m++) {
+    api.S.data = { idade_anos: Math.floor(m / 12), idade_meses: m % 12 }; api.S.scoreCache = null;
+    for (const k of R.ALL) {
+      const doc = m / 12 >= R.minYears(k), app = api.itemAplicaAtual(H.toAppId(k));
+      if (doc !== app) { bad.push(`${Math.floor(m / 12)}a${m % 12}m ${k}: doc=${doc} app=${app}`); break; }
+    }
   }
-  assert.deepEqual(bad, [], `${bad.length} idades com conjunto diferente; ex.:\n` + bad.filter((_, i) => i % 6 === 0).slice(0, 8).join('\n'));
+  assert.deepEqual(bad, [], `${bad.length} idades divergentes; ex.:\n` + bad.slice(0, 6).join('\n'));
 });
 test('T-MAT-03 matriz oficial 2026 contém as 57 atividades do app (V3 traz 43 fichas)', { skip: 'Q2 pendente: matriz 57 (GTI) x 43 fichas (V3 2026)' }, () => {
   assert.equal(R.V3_SET.length, 57, `V3 2026 tem ${R.V3_SET.length} fichas; o app apresenta 57 atividades — 14 sem ficha (NÃO VERIFICÁVEL se foram excluídas)`);
@@ -234,7 +235,7 @@ test('T-INP-01 atividade DISCRIMINANTE não respondida (5.6): sem classificaçã
   assert.equal(R.evaluate({ ageYears: 30, type: 'FISICO', answers: [a, full(100)] }).status, 'RECUSADO');
   assert.equal(prodRun('18-59', 'FISICO', [a, full(100)]).cls, null);
 });
-test('T-INP-04 atividade NÃO discriminante aplicável não respondida (4.1 Comer, com ficha no V3): V2/V3 exigem pontuar todas as exibidas; app classifica mesmo assim', { skip: 'CP-06 pendente: completude de atividades não discriminantes' }, () => {
+test('T-INP-04 atividade NÃO discriminante aplicável não respondida (4.1 Comer, com ficha no V3): V2/V3 exigem pontuar todas as exibidas; app não classifica (D-078)', () => {
   const a = full(100); delete a['4.1'];
   const ref = R.evaluate({ ageYears: 30, type: 'FISICO', answers: [a, a] });
   const p = prodRun('18-59', 'FISICO', [a, a]);

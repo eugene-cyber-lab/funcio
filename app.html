@@ -344,7 +344,7 @@ function getRegua(ag,types){
     :{min:600,max:2400,grave:1650,moderado:2200,leve:2350};
   return null;
 }
-function classificarCompleto(sum,ag,types){return calcScores().completo?classifyBySum(sum,ag,types):null;}
+function classificarCompleto(sum,ag,types){return calcScores().classificavel?classifyBySum(sum,ag,types):null;}
 function classifyBySum(sum,ag,types){
   // CP-07: réguas por tipo (0-4, 5-10, 11-17, 60+) exigem tipo de impedimento; 18-59 tem régua única.
   if(ag!=='18-59'&&!(types&&types.length))return null;
@@ -539,7 +539,7 @@ function scoreAv(av,id){const v=av===1?S.data[id]:S.data['av2_'+id];return(v===2
 
 function calcScores(){
   if(S.scoreCache)return S.scoreCache;
-  const _ag=gv('faixa');
+  const _ag=faixaAtual();
   // D-073 (substitui D-030): o Fuzzy considera os DOIS impedimentos mais relevantes (GTI impr. 20; Apêndice II impr. 9),
   // escolhidos pelo avaliador (principal obrigatório se houver mais de um tipo; segundo opcional; nenhuma inferência por CID ou pontuação).
   // Régua e Ponderação continuam vinculadas ao impedimento PRINCIPAL (interpretação provisória: documentos silenciam sobre a régua com dois impedimentos).
@@ -565,7 +565,7 @@ function calcScores(){
   const dscores={}; // domínio → pontuações discriminantes ajustadas? (brutas) dos dois avaliadores
   [1,2].forEach(n=>{
     // pontuações de TODAS as atividades aplicáveis (gatilho/mínimo do Fuzzy) e das discriminantes (soma)
-    const applic=IFBRM.map(d=>d.items.filter(it=>!_ag||itemApplies(it.id,_ag)));
+    const applic=IFBRM.map(d=>d.items.filter(it=>!_ag||itemAplicaAtual(it.id)));
     const allSc=applic.map(items=>items.map(it=>scoreAv(n,it.id)).filter(v=>v!==null));
     const discSc=applic.map(items=>items.filter(it=>isDisc(it.id,_ag)).map(it=>scoreAv(n,it.id)).filter(v=>v!==null));
     const rawSum=discSc.flat().reduce((a,b)=>a+b,0);
@@ -619,11 +619,33 @@ function calcScores(){
   const fuzzySum=av[1].fuzzySum+av[2].fuzzySum;
   const filled=av[1].filled+av[2].filled;
   const total=av[1].total+av[2].total;
-  // Classificação só é válida com TODAS as atividades discriminantes pontuadas pelos dois avaliadores,
-  // pois a régua oficial pressupõe a soma completa de 2 avaliadores.
-  const completo=!!_ag&&total>0&&filled===total&&!semPrimario;
+  // D-078 (completude): a conclusão exige pontuação VÁLIDA (25/50/75/100) de TODAS as atividades aplicáveis pelos dois avaliadores, não só das discriminantes
+  // (as não discriminantes participam do mínimo do Fuzzy, D3-A). Categorias distintas: não aplicáveis (idade), não respondidas, inválidas e não discriminantes.
+  const todas=IFBRM.flatMap(d=>d.items);
+  const todasAplic=todas.filter(it=>!_ag||itemAplicaAtual(it.id));
+  const completude={aplicaveis:todasAplic.length,naoAplicaveis:todas.filter(it=>_ag&&!itemAplicaAtual(it.id)).map(it=>it.id),
+    naoDiscriminantes:todasAplic.filter(it=>!isDisc(it.id,_ag)).map(it=>it.id),av:{}};
+  [1,2].forEach(n=>{
+    const naoRespondidas=[],invalidas=[];let validas=0;
+    todasAplic.forEach(it=>{
+      const v=n===1?S.data[it.id]:S.data['av2_'+it.id];
+      if(v===undefined||v===null||v==='')naoRespondidas.push(it.id);
+      else if(v===25||v===50||v===75||v===100)validas++;
+      else invalidas.push(it.id);
+    });
+    completude.av[n]={validas,naoRespondidas,invalidas};
+  });
+  const aplicTotal=completude.aplicaveis*2,aplicValidas=completude.av[1].validas+completude.av[2].validas;
+  const pontuacoesCompletas=!!_ag&&completude.aplicaveis>0&&aplicValidas===aplicTotal;
+  // Conjunto das discriminantes APLICÁVEIS à idade efetiva × conjunto VALIDADO para a régua da faixa (Quadro 4 do Apêndice II). Sem régua documentada
+  // para conjunto reduzido (nenhuma normalização ou extrapolação): a pontuação é apresentada, a classificação de gravidade não é emitida.
+  const discFaixa=_ag?(DISC[_ag]||[]):[];
+  const conjunto={validados:discFaixa.length,aplicaveis:discFaixa.filter(id=>itemAplicaAtual(id)).length,ausentes:discFaixa.filter(id=>!itemAplicaAtual(id))};
+  conjunto.validado=conjunto.validados>0&&conjunto.aplicaveis===conjunto.validados;
+  const completo=pontuacoesCompletas&&total>0&&!semPrimario;
+  const classificavel=completo&&conjunto.validado;
   const fuzzyAtivos=Object.keys(S.data).filter(k=>k.startsWith('fz_')&&S.data[k]===true);
-  return S.scoreCache={ds,rawSum,fuzzySum,filled,total,completo,av,types,fuzzyTypes,marcados,primario,segundo,semPrimario,fuzzyAtivos,fuzzyDomMinScore:av[1].minScore};
+  return S.scoreCache={ds,rawSum,fuzzySum,filled,total,completo,classificavel,pontuacoesCompletas,completude,conjunto,idade:idadeEfetiva(),faixa:_ag,aplicTotal,aplicValidas,av,types,fuzzyTypes,marcados,primario,segundo,semPrimario,fuzzyAtivos,fuzzyDomMinScore:av[1].minScore};
 }
 
 // D-051/D3-A: modelo de APRESENTAÇÃO da matriz Pontuação Original × Pontuação Fuzzy (UI e PDF).
@@ -698,6 +720,37 @@ const AGE_ORDER={'0-4':0,'5-10':1,'11-17':2,'18-59':3,'60+':3};
 function itemApplies(id,ag){
   return (AGE_ORDER[ag]||0)>=(AGE_ORDER[ITEM_MIN_AGE[id]||'0-4']||0);
 }
+// D-077 (etapa C): IDADE EFETIVA em anos e meses (sem data de nascimento) e idades mínimas DOCUMENTADAS por atividade, em meses.
+// Fonte: fichas do Volume 3 (MDHC 2026, "Idade mínima de avaliação"); para as 14 atividades sem ficha, Anexo II do GTI ("A partir dos…"). Onde ambos existem, coincidem.
+// Quatro conceitos distintos: (1) faixa etária da RÉGUA (derivada da idade efetiva); (2) idade efetiva; (3) atividades APLICÁVEIS (idade mínima ≤ idade efetiva);
+// (4) atividades DISCRIMINANTES (Quadro 4 do Apêndice II, por faixa). A régua só vale quando as discriminantes aplicáveis são todas as da faixa.
+const ITEM_MIN_MONTHS={
+  i11:3,i12:3,i13:120,i14:6,i15:36,i16:84,i17:96,i18:24,i19:36,
+  i21:36,i22:24,i23:12,i24:6,i25:84,i26:84,i27:36,i28:72,
+  i31:6,i32:24,i33:7,i34:12,i35:36,i36:60,i37:144,i38:84,
+  i41:24,i42:18,i43:72,i44:48,i45:120,i46:36,i47:36,i48:36,
+  i51:84,i52:168,i53:108,i54:72,i55:108,i56:84,i57:216,i58:144,
+  i61:24,i62:72,i63:168,i64:168,i65:216,i66:192,i67:216,
+  i71:36,i72:18,i73:72,i74:72,i75:216,i76:84,i77:72,i78:84,i79:192,
+};
+function idadeEfetiva(){
+  const a=S.data.idade_anos,m=S.data.idade_meses;
+  const ai=(a===''||a===null||a===undefined)?NaN:Number(a);
+  const mi=(m===''||m===null||m===undefined)?0:Number(m);
+  if(!Number.isInteger(ai)||ai<0||ai>120||!Number.isInteger(mi)||mi<0||mi>11)return null;
+  return{anos:ai,meses:mi,total:ai*12+mi};
+}
+function faixaDeIdade(totalMeses){return totalMeses<60?'0-4':totalMeses<132?'5-10':totalMeses<216?'11-17':totalMeses<720?'18-59':'60+';}
+// Faixa da régua: derivada da idade efetiva quando informada; sem idade efetiva (registros e testes anteriores) vale o campo `faixa`.
+function faixaAtual(){const i=idadeEfetiva();return i?faixaDeIdade(i.total):gv('faixa');}
+function idadeTxt(){const i=idadeEfetiva();return i?`${i.anos} ${i.anos===1?'ano':'anos'}${i.meses?` e ${i.meses} ${i.meses===1?'mês':'meses'}`:''}`:'';}
+function oficialId(id){const it=IFBRM.flatMap(d=>d.items).find(x=>x.id===id);const m=it&&String(it.label).match(/^(\S+)/);return m?m[1]:id;}
+// Explica por que a classificação de gravidade não é emitida quando o conjunto discriminante aplicável difere do validado para a régua.
+function semClassificacaoTxt(){
+  const c=calcScores(),cj=c.conjunto;
+  return `Na idade efetiva de ${idadeTxt()||'—'} (faixa da régua: ${c.faixa} anos), apenas ${cj.aplicaveis} das ${cj.validados} atividades discriminantes validadas para essa régua são aplicáveis (não aplicáveis: ${cj.ausentes.map(oficialId).join(', ')}). A régua documentada pressupõe o conjunto completo; o Funcio não cria réguas próprias, normalizações ou extrapolações. A pontuação é apresentada, sem classificação de gravidade.`;
+}
+function itemAplicaAtual(id){const i=idadeEfetiva();return i?i.total>=(ITEM_MIN_MONTHS[id]||0):itemApplies(id,gv('faixa'));}
 
 // ═══════════════════════════════════════════════
 // COMPONENTE DE PONDERAÇÃO (IFBrM §5.4)
@@ -741,7 +794,7 @@ function applyPonderacao(clsObj,ag,types,data){
   if(clsObj.cls==='Insuficiente')return{...clsObj,ponderado:false};
   const pondItems=PONDERACAO[ag]||{};
   let keyIds=new Set();
-  types.forEach(t=>{(pondItems[t]||[]).forEach(id=>keyIds.add(id));});
+  types.forEach(t=>{(pondItems[t]||[]).forEach(id=>{if(itemAplicaAtual(id))keyIds.add(id);});}); // só atividades-chave aplicáveis (nenhum valor residual de atividade não aplicável)
   if(!keyIds.size)return{...clsObj,ponderado:false};
   // Norma: o limiar é atingido se QUALQUER UM dos avaliadores o atingir nas atividades-chave.
   const perAv=[ '', 'av2_' ].map(pre=>[...keyIds].map(id=>data[pre+id]).filter(v=>v!=null&&v!==''));
@@ -1002,6 +1055,22 @@ function selRadio(k,v,el){
   el.parentElement.querySelectorAll('.ri').forEach(r=>r.classList.remove('sel'));
   el.classList.add('sel');
 }
+function idadeInfoHtml(){
+  const i=idadeEfetiva();
+  if(!i)return '<span style="color:#6b7280">Informe a idade efetiva para definir a faixa da régua e as atividades aplicáveis.</span>';
+  const c=calcScores(),cj=c.conjunto;
+  let h=`<div><strong>Faixa etária da régua:</strong> ${c.faixa} anos${c.faixa==='60+'?' ou mais':''} (derivada da idade efetiva)</div>
+  <div><strong>Atividades aplicáveis à idade:</strong> ${c.completude.aplicaveis} de ${IFBRM.reduce((n,d)=>n+d.items.length,0)}</div>
+  <div><strong>Atividades discriminantes aplicáveis:</strong> ${cj.aplicaveis} de ${cj.validados} validadas para a régua desta faixa</div>`;
+  if(!cj.validado)h+=`<div class="abox" style="margin-top:8px;border-left-color:#d97706">A avaliação pode ser feita e a pontuação será apresentada, mas a <strong>classificação de gravidade não será emitida</strong>: ${semClassificacaoTxt()}</div>`;
+  return h;
+}
+function setIdade(){
+  const a=document.getElementById('idade_anos').value,m=document.getElementById('idade_meses').value;
+  sv('idade_anos',a===''?'':Number(a));sv('idade_meses',m===''?'':Number(m));
+  const i=idadeEfetiva();sv('faixa',i?faixaDeIdade(i.total):'');
+  const el=document.getElementById('idade_info');if(el)el.innerHTML=idadeInfoHtml();
+}
 function toggleC(k,el){
   const v=!gb(k);sv(k,v);
   el.classList.toggle('sel',v);
@@ -1052,7 +1121,9 @@ function buildAlerts(){
   const{ds,filled}=calcScores();
   const{total:_tot,completo:_comp}=calcScores();
   if(calcScores().semPrimario)alerts.push({t:'w',m:'Mais de um tipo de impedimento marcado sem definir o impedimento principal. Sem ele não há classificação.'});
-  if(!_comp)alerts.push({t:'w',m:`Pontuações das atividades discriminantes: ${filled} de ${_tot} (2 avaliadores). Sem todas não há classificação.`});
+  const _cs=calcScores();
+  if(!_comp)alerts.push({t:'w',m:`Pontuações válidas das atividades aplicáveis: ${_cs.aplicValidas} de ${_cs.aplicTotal} (2 avaliadores). A conclusão exige todas; sem elas não há classificação.`});
+  if(_comp&&!_cs.conjunto.validado)alerts.push({t:'w',m:'Classificação de gravidade não emitida: '+semClassificacaoTxt()});
   if(gb('C3')&&(S.data['i11']===100||S.data['av2_i11']===100))alerts.push({t:'w',m:'Deficiência Visual marcada, mas item "Observar" pontuado como Independente (100). Verifique.'});
   if(gb('C2')&&(S.data['i12']===100||S.data['av2_i12']===100))alerts.push({t:'w',m:'Deficiência Auditiva marcada, mas item "Ouvir" pontuado como Independente (100). Verifique.'});
   if(gv('concl')==='pcd'&&!['C1','C2','C3','C4','C5'].some(t=>gb(t))&&!gb('C_nenhum'))
@@ -1069,8 +1140,8 @@ function renderIFBRM(domIndexes){
   domIndexes.forEach(di=>{
     const d=IFBRM[di];const info=DOMAIN_INFO[di];
     const domScore=ds['d'+(di+1)];
-    const _faixa=gv('faixa');
-    const _appCount=_faixa?d.items.filter(it=>itemApplies(it.id,_faixa)).length:d.items.length;
+    const _faixa=faixaAtual();
+    const _appCount=_faixa?d.items.filter(it=>itemAplicaAtual(it.id)).length:d.items.length;
     h+=`<div data-di="${di}" style="margin-bottom:28px">
       <div class="dom-brief">
         <div class="dom-brief-title">${info.title}</div>
@@ -1081,11 +1152,11 @@ function renderIFBRM(domIndexes){
           <span id="ds-${di+1}" class="dscore ${domScore?gravClass(Math.round(domScore.sum/domScore.count)):''}">${domScore?domScore.sum:'—'}</span>
         </div>
       </div>`;
-    const _applicable=d.items.filter(it=>!_faixa||itemApplies(it.id,_faixa));
+    const _applicable=d.items.filter(it=>!_faixa||itemAplicaAtual(it.id));
     const _skipped=d.items.length-_applicable.length;
     if(_skipped>0){
       h+=`<div class="abox" style="margin-bottom:12px;border-left-color:#6366f1;background:#eef2ff">
-        📋 <strong>${_skipped} ${_skipped===1?'item':'itens'} não se aplica${_skipped===1?'':'m'}</strong> à faixa etária <strong>${_faixa} anos</strong> e ${_skipped===1?'foi omitido':'foram omitidos'} desta avaliação.
+        📋 <strong>${_skipped} ${_skipped===1?'item':'itens'} não se aplica${_skipped===1?'':'m'}</strong> ${idadeEfetiva()?`à idade efetiva <strong>${idadeTxt()}</strong> (idade mínima documentada da atividade)`:`à faixa etária <strong>${_faixa} anos</strong>`} e ${_skipped===1?'foi omitido':'foram omitidos'} desta avaliação.
       </div>`;
     }
     _applicable.forEach(it=>{
@@ -1136,11 +1207,13 @@ const SCREENS=[
 <div class="pg-sub">Nome e CPF não são solicitados. Preencha apenas as informações abaixo para o cálculo correto da régua de classificação. O IFBrM é aplicado por <strong>dois avaliadores</strong>, que pontuam de forma separada e independente; a classificação usa a soma dos dois sobre as atividades discriminantes da faixa etária.</div>
 <div class="fg" style="max-width:520px">
   <div>
-    <label>Faixa etária do avaliado *</label>
-    ${['0-4','5-10','11-17','18-59','60+'].map(f=>`
-    <div class="ri ${gv('faixa')===f?'sel':''}" onclick="selRadio('faixa','${f}',this)">
-      <input type="radio" name="faixa" ${gv('faixa')===f?'checked':''}> ${f} anos${f==='60+'?' ou mais':''}
-    </div>`).join('')}
+    <label>Idade efetiva do avaliado * <span style="font-weight:400;color:#6b7280">(não é solicitada a data de nascimento)</span></label>
+    <div style="display:flex;gap:10px;align-items:center">
+      <input type="number" id="idade_anos" min="0" max="120" step="1" value="${gv('idade_anos')}" placeholder="anos" oninput="setIdade()" style="width:90px"> anos
+      <input type="number" id="idade_meses" min="0" max="11" step="1" value="${gv('idade_meses')}" placeholder="meses" oninput="setIdade()" style="width:90px"> meses
+    </div>
+    <div class="field-hint">Informe a idade na data da avaliação, em anos completos e meses completos (0 a 11).</div>
+    <div id="idade_info" style="font-size:12px;margin-top:8px">${idadeInfoHtml()}</div>
   </div>
   <div>
     <label>Sexo</label>
@@ -1326,7 +1399,7 @@ ${renderIFBRM([6])}`},
 // 9 — RESULTADO
 {nav:'Resultado',render:()=>{
   const{ds,rawSum,fuzzySum,filled,total,types,fuzzyAtivos}=calcScores();
-  const ag=gv('faixa');const _ag0=ag;
+  const ag=faixaAtual();const _ag0=ag;
   const cls=classificarCompleto(fuzzySum,ag,types);
   const clsFinal=applyPonderacao(cls,ag,types,S.data);
   const r=getRegua(ag,types);
@@ -1341,11 +1414,14 @@ ${renderIFBRM([6])}`},
     </div>`;
     h+=renderRegua(fuzzySum,r);
   }else if(!ag){
-    h+=`<div class="abox">⚠️ Faixa etária não informada — retorne à etapa 1 para classificar pela régua.</div>`;
+    h+=`<div class="abox">⚠️ Idade efetiva não informada — retorne à etapa 1 para definir a faixa da régua.</div>`;
+  }else if(calcScores().completo&&!calcScores().conjunto.validado){
+    h+=`<div class="abox err"><strong>Classificação de gravidade não emitida.</strong> ${semClassificacaoTxt()}</div>
+    <div class="cls-sub" style="margin:8px 0 14px">Escore ajustado: <strong>${fuzzySum}</strong> &nbsp;·&nbsp; Escore bruto: <strong>${rawSum}</strong> &nbsp;·&nbsp; Idade efetiva: <strong>${idadeTxt()}</strong> &nbsp;·&nbsp; Faixa da régua: <strong>${ag} anos</strong></div>`;
   }else if(calcScores().completo&&!types.length){
     h+=`<div class="abox err">Tipo de impedimento não informado — nesta faixa etária a régua depende do tipo do impedimento principal. Retorne à etapa do impedimento e marque o tipo para obter a classificação.</div>`;
   }else{
-    h+=`<div class="abox err">Avaliação incompleta — a régua oficial exige as atividades discriminantes pontuadas pelos <strong>dois avaliadores</strong>. Faltam ${total-filled} de ${total} pontuações (Avaliador 1: ${calcScores().av[1].total-calcScores().av[1].filled}; Avaliador 2: ${calcScores().av[2].total-calcScores().av[2].filled}).</div>`;
+    h+=`<div class="abox err">Avaliação incompleta — a conclusão exige pontuação válida (25, 50, 75 ou 100) de <strong>todas as atividades aplicáveis</strong> pelos <strong>dois avaliadores</strong>. Faltam ${calcScores().aplicTotal-calcScores().aplicValidas} de ${calcScores().aplicTotal} pontuações (${[1,2].map(n=>{const x=calcScores().completude.av[n];return `Avaliador ${n}: ${x.naoRespondidas.length} não respondida${x.naoRespondidas.length===1?'':'s'}${x.invalidas.length?`, ${x.invalidas.length} inválida${x.invalidas.length===1?'':'s'}`:''}`;}).join('; ')}).</div>`;
   }
   h+=`<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:10px">Escore por domínio</div>
   <div class="result-grid">`;
@@ -1397,8 +1473,8 @@ ${renderIFBRM([6])}`},
   </div>
   ${statusHtml('send_status')}
   ${statusHtml('email_status')}`;
-  if(filled<total){
-    h+=`<div class="abox" style="margin-top:16px">ℹ️ Faltam ${total-filled} de ${total} pontuações das atividades discriminantes (2 avaliadores). Sem elas não há classificação; o escore mostrado é parcial.</div>`;
+  if(!calcScores().pontuacoesCompletas){
+    h+=`<div class="abox" style="margin-top:16px">ℹ️ Faltam ${calcScores().aplicTotal-calcScores().aplicValidas} de ${calcScores().aplicTotal} pontuações válidas das atividades aplicáveis (2 avaliadores). Sem elas não há classificação; o escore mostrado é parcial.</div>`;
   }
   return h;
 }},
@@ -1408,16 +1484,16 @@ ${renderIFBRM([6])}`},
 // ═══════════════════════════════════════════════
 function buildPayload(){
   const{ds,rawSum,fuzzySum,filled,total,types,fuzzyAtivos}=calcScores();
-  const ag=gv('faixa');
+  const ag=faixaAtual();
   const cls=classificarCompleto(fuzzySum,ag,types);
   const clsFinal=applyPonderacao(cls,ag,types,S.data);
   const dur=S.startedAt?Math.round((Date.now()-S.startedAt)/1000):null;
   const itens={},itens2={};
-  IFBRM.forEach(d=>d.items.forEach(it=>{const v=S.data[it.id];if(v!==undefined&&v!=='')itens[it.id]=v;const w=S.data['av2_'+it.id];if(w!==undefined&&w!=='')itens2[it.id]=w;}));
+  IFBRM.forEach(d=>d.items.forEach(it=>{if(ag&&!itemAplicaAtual(it.id))return;const v=S.data[it.id];if(v!==undefined&&v!=='')itens[it.id]=v;const w=S.data['av2_'+it.id];if(w!==undefined&&w!=='')itens2[it.id]=w;}));
   return{
     meta:{versao:METODO.versao,metodologia:METODO.metodologia,gerado_em:new Date().toISOString()},
-    perfil:{faixa_etaria:ag,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,cids:getCids()},
-    resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls||'Incompleto',classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
+    perfil:{faixa_etaria:ag,idade_efetiva:calcScores().idade?{anos:calcScores().idade.anos,meses:calcScores().idade.meses}:null,sexo:gv('sexo'),uf:gv('uf'),tipos_deficiencia:calcScores().marcados,tipo_primario:calcScores().primario,tipo_segundo:calcScores().segundo,cids:getCids()},
+    resultado:{escore_bruto:rawSum,escore_fuzzy:fuzzySum,classificacao:clsFinal?.cls||'Incompleto',classificacao_antes_ponderacao:clsFinal?.ponderado?clsFinal.clsAntes:null,ponderacao_aplicada:clsFinal?.ponderado||false,itens_preenchidos:filled,itens_aplicaveis:total,atividades_aplicaveis:calcScores().completude.aplicaveis,status_classificacao:clsFinal?'emitida':(calcScores().completo?(calcScores().conjunto.validado?'nao_emitida_tipo_ausente':'nao_emitida_conjunto_discriminante_reduzido'):'nao_emitida_incompleta'),conjunto_discriminante:{aplicaveis:calcScores().conjunto.aplicaveis,validados:calcScores().conjunto.validados},avaliadores:2,escore_av1:calcScores().av[1].fuzzySum,escore_av2:calcScores().av[2].fuzzySum,completo:calcScores().completo},
     escores_dominio:ds,
     itens_brutos:{avaliador_1:itens,avaliador_2:itens2},
     avaliacao:{percepcao_avaliador:gv('perc_av'),conclusao:gv('concl'),observacoes:gv('obs'),duracao_segundos:dur},
@@ -1565,7 +1641,7 @@ function gerarPDF(mode){
   const{jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
   const{ds,rawSum,fuzzySum,filled,total,types}=calcScores();
-  const ag=gv('faixa');
+  const ag=faixaAtual();
   const cls=classificarCompleto(fuzzySum,ag,types);
   const clsFinal=applyPonderacao(cls,ag,types,S.data);
   const r=getRegua(ag,types);
@@ -1627,17 +1703,20 @@ function gerarPDF(mode){
   doc.setDrawColor(...clsColor);doc.setLineWidth(0.5);
   doc.roundedRect(ml-2,y-5,cw+4,28,2,2,'S');
   doc.setFontSize(22);doc.setFont('helvetica','bold');doc.setTextColor(...clsColor);
-  const clsText=clsFinal?clsFinal.cls.toUpperCase():'INCOMPLETO';
+  const _semCls=!clsFinal&&calcScores().completo&&!calcScores().conjunto.validado;
+  const clsText=clsFinal?clsFinal.cls.toUpperCase():(_semCls?'SEM CLASSIFICAÇÃO':'INCOMPLETO');
   doc.text(clsText,W/2,y+8,'center');
   doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(80,80,80);
   const _pondNote=clsFinal?.ponderado?`  ·  Ponderação: ${clsFinal.clsAntes} para ${clsFinal.cls}`:'';
   doc.text(`Escore ajustado: ${fuzzySum}  ·  Escore bruto: ${rawSum}  ·  Itens: ${filled}/${total}${_pondNote}`,W/2,y+16,'center');
-  if(r)doc.text(`Régua (${ag}a): Grave até ${r.grave} · Moderado até ${r.moderado} · Leve até ${r.leve} · Insuficiente até ${r.max}`,W/2,y+22,'center');
+  if(_semCls)doc.text('Classificação de gravidade não emitida: conjunto de atividades discriminantes aplicável difere do validado para a régua.',W/2,y+22,'center');
+  else if(r&&clsFinal)doc.text(`Régua (${ag}a): Grave até ${r.grave} · Moderado até ${r.moderado} · Leve até ${r.leve} · Insuficiente até ${r.max}`,W/2,y+22,'center');
   y+=34;hline();
 
   // ── PERFIL ──
   section('Perfil do Avaliado');
-  pair('Faixa etária',ag?(ag+' anos'):'—');
+  pair('Idade efetiva',idadeEfetiva()?idadeTxt():'—');
+  pair('Faixa etária da régua',ag?(ag+' anos'):'—');
   pair('Sexo',gv('sexo'));
   pair('UF',gv('uf'));
   pair('Tipo(s) de deficiência',types.length?types.join(', '):'—');
@@ -1690,7 +1769,7 @@ function gerarPDF(mode){
   // ── ITENS INDIVIDUAIS (modo completo) ──
   if(mode==='completo'){
     IFBRM.forEach((dom,di)=>{
-      const items=dom.items.filter(it=>{const v=S.data[it.id],w=S.data['av2_'+it.id];return(v!=null&&v!=='')||(w!=null&&w!=='');});
+      const items=dom.items.filter(it=>{if(ag&&!itemAplicaAtual(it.id))return false;const v=S.data[it.id],w=S.data['av2_'+it.id];return(v!=null&&v!=='')||(w!=null&&w!=='');});
       if(!items.length)return;
       if(y>250){doc.addPage();y=18;}
       section(`D${di+1}. ${DOM_OFICIAL[di]}`);

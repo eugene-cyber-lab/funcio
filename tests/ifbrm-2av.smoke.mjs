@@ -97,7 +97,8 @@ check('primário: primário não marcado → incompleto', prim.d === false);
 // fluxo pela UI
 await page.reload(); await page.waitForFunction(() => typeof calcScores === 'function');
 await page.check('#lgpd_chk'); await page.evaluate(() => startApp());
-await page.locator('.ri', { hasText: '60+' }).first().click();
+await page.fill('#idade_anos', '65'); await page.fill('#idade_meses', '3'); // idade efetiva (etapa C): a faixa da régua é derivada
+check('UI: idade efetiva 65a3m → faixa da régua 60+ derivada (sem data de nascimento)', await page.evaluate(() => faixaAtual() === '60+' && idadeEfetiva().total === 783 && gv('faixa') === '60+') && /Faixa etária da régua:\s*60\+/.test(await page.locator('#idade_info').innerText()));
 await page.evaluate(() => { sv('sexo', 'F'); sv('uf', 'SP'); sv('C1', true); setCids(['G80']); });
 for (let i = 0; i < 2; i++) await page.evaluate(() => nav(1));
 const rows = await page.locator('.item-card').first().locator('.db-row').count();

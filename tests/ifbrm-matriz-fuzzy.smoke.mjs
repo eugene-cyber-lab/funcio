@@ -75,6 +75,22 @@ await page.screenshot({ path: OUT + '/matriz-ui.png', fullPage: false });
 await page.locator('#matriz-fuzzy').scrollIntoViewIfNeeded();
 await page.screenshot({ path: OUT + '/matriz-ui-matriz.png' });
 
+// Conjunto discriminante reduzido (idade efetiva 2a0m, faixa 0–4: 8 de 14 discriminantes aplicáveis): pontuação sim, classificação não.
+const keepData = await page.evaluate(() => JSON.stringify(S.data));
+const red = await page.evaluate(() => {
+  S.data = { idade_anos: 2, idade_meses: 0, C1: true, sexo: 'F', uf: 'SP', lgpd_ok: true };
+  IFBRM.forEach(d => d.items.forEach(it => { if (itemAplicaAtual(it.id)) { S.data[it.id] = 100; S.data['av2_' + it.id] = 75; } }));
+  sv('faixa', faixaDeIdade(24)); S.scoreCache = null; goTo(9);
+  const c = calcScores();
+  return { text: document.getElementById('content').innerText, banner: !!document.querySelector('.cls-banner'), faixa: c.faixa, aplic: c.conjunto.aplicaveis, val: c.conjunto.validados, completo: c.completo, score: c.fuzzySum };
+});
+check('UI: conjunto reduzido (2a, 0–4: 8 de 14) → completo, pontuação apresentada, sem classificação', red.completo && !red.banner && red.aplic === 8 && red.val === 14 && red.score > 0 && /Classificação de gravidade não emitida/.test(red.text) && /não cria réguas próprias, normalizações ou extrapolações/.test(red.text) && /Escore ajustado/.test(red.text), JSON.stringify({ aplic: red.aplic, val: red.val, score: red.score }));
+{
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.evaluate(() => gerarPDF('resumido'))]);
+  const f = `${OUT}/laudo_sintetico_sem_classificacao.pdf`; await dl.saveAs(f);
+  check('PDF sem classificação (conjunto reduzido) gerado', fs.readFileSync(f).slice(0, 5).toString() === '%PDF-');
+}
+await page.evaluate(d => { S.data = JSON.parse(d); S.scoreCache = null; goTo(9); }, keepData);
 for (const m of ['completo', 'resumido']) {
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.evaluate(m => gerarPDF(m), m)]);
   const f = `${OUT}/laudo_sintetico_${m}.pdf`; await dl.saveAs(f);
