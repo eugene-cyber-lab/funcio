@@ -42,11 +42,13 @@ for (const r of res) {
   if (r.pn === 'c25' && r.t === '' && r.raw !== r.min) bad.push(['piso ≠ mín. da régua', r]);
   if (r.pn === 'c100' && r.raw !== r.max) bad.push(['teto ≠ máx. da régua', r]);
   if (r.raw < r.min || r.raw > r.max) bad.push(['fora da régua', r]);
+  // CP-07 (D-056): sem tipo de impedimento, fora de 18-59, a régua por tipo não se aplica → não classifica
+  if (r.t === '' && r.f !== '18-59') { if (r.cls !== null) bad.push(['sem tipo deveria não classificar (CP-07)', r]); continue; }
   if (!r.cls) bad.push(['sem classificação', r]);
   if (r.pn === 'c100' && r.cls !== 'Insuficiente') bad.push(['todo 100 → Insuficiente', r]);
   if (r.pn === 'c25' && r.cls !== 'Grave') bad.push(['todo 25 → Grave', r]);
 }
-const k = {}; res.forEach(r => (k[r.f + '|' + r.t] = k[r.f + '|' + r.t] || {})[r.pn] = r);
+const k = {}; res.filter(r => !(r.t === '' && r.f !== '18-59')).forEach(r => (k[r.f + '|' + r.t] = k[r.f + '|' + r.t] || {})[r.pn] = r);
 for (const [kk, v] of Object.entries(k)) if (!(order[v.c25.cls] <= order[v.c50.cls] && order[v.c50.cls] <= order[v.c75.cls] && order[v.c75.cls] <= order[v.c100.cls])) bad.push(['não monotônico', kk]);
 check(`motor: ${res.length} cenários (5 faixas × 7 tipos × 5 padrões, 2 avaliadores iguais)`, bad.length === 0, bad.length ? JSON.stringify(bad.slice(0, 4)) : '');
 const lim = res.filter(r => r.t === '' && (r.pn === 'c25' || r.pn === 'c100')).map(r => `${r.f} ${r.pn}=${r.raw}`);

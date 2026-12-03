@@ -252,3 +252,10 @@ test('T-TXT-01 textos de ajuda do nível 75 não podem incluir supervisão/media
     if (/supervis|acompanhante|mediaç|suporte familiar|\bRH\b/i.test(m[2])) hits.push('descs ' + m[1]);
   assert.deepEqual(hits, [], hits.length + ' textos: ' + hits.join(', '));
 });
+
+// CP-07 (D-056): a tela de resultado deve explicar a falta de tipo (não dizer "incompleta" quando tudo foi pontuado)
+test('T-REG-06 resultado sem tipo: mensagem própria (não "faltam 0 de N")', () => {
+  const html = require('node:fs').readFileSync(APP, 'utf8');
+  assert.ok(html.includes('calcScores().completo&&!types.length'));
+  assert.ok(html.includes('Tipo de impedimento não informado'));
+});

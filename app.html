@@ -1248,6 +1248,8 @@ ${renderIFBRM([6])}`},
     h+=renderRegua(fuzzySum,r);
   }else if(!ag){
     h+=`<div class="abox">⚠️ Faixa etária não informada — retorne à etapa 1 para classificar pela régua.</div>`;
+  }else if(calcScores().completo&&!types.length){
+    h+=`<div class="abox err">Tipo de impedimento não informado — nesta faixa etária a régua depende do tipo de impedimento (primário). Retorne à etapa do impedimento e marque o tipo para obter a classificação.</div>`;
   }else{
     h+=`<div class="abox err">Avaliação incompleta — a régua oficial exige as atividades discriminantes pontuadas pelos <strong>dois avaliadores</strong>. Faltam ${total-filled} de ${total} pontuações (Avaliador 1: ${calcScores().av[1].total-calcScores().av[1].filled}; Avaliador 2: ${calcScores().av[2].total-calcScores().av[2].filled}).</div>`;
   }
