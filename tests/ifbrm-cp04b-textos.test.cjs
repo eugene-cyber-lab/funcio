@@ -65,14 +65,17 @@ test('CP04b-02 228 combinações atividade × pontuação preservadas (57 ativid
   assert.equal(ids.size, 57);
   for (const id of ids) for (const f of ['GUIDE', 'descs']) for (const n of [100, 75, 50, 25]) assert.ok(T[`${id}.${f}.${n}`], `${id}.${f}.${n}`);
 });
-test('CP04b-03 nenhum outro campo de texto mudou (hash dos 426 campos não aprovados)', () => {
-  const rest = Object.keys(T).filter(k => !(k in APROVADOS)).sort().map(k => k + '=' + T[k]).join('\n');
-  assert.equal(Object.keys(T).length - Object.keys(APROVADOS).length, 426);
-  assert.equal(crypto.createHash('sha256').update(rest).digest('hex'), 'd9a8039000efa68af5614ba1761687a4acbea035a5588e7c0315624eb62e36db');
+// Rodada 3 (D-088) revisou o bloco B (i12, i15, i66, i72: 32 campos): ele sai do hash abaixo; a preservação dos 424 campos
+// fora do bloco B (inclui estes 30) é verificada em tests/ifbrm-cp04c-textos.test.cjs.
+test('CP04b-03 nenhum outro campo de texto mudou (hash dos 394 campos fora dos 30 e fora do bloco B)', () => {
+  const BLOCO_B = ['i12', 'i15', 'i66', 'i72'];
+  const rest = Object.keys(T).filter(k => !(k in APROVADOS) && !BLOCO_B.includes(k.split('.')[0])).sort().map(k => k + '=' + T[k]).join('\n');
+  assert.equal(Object.keys(T).length - Object.keys(APROVADOS).length - 32, 394);
+  assert.equal(crypto.createHash('sha256').update(rest).digest('hex'), '61253bb53aab97c64db5a72bddcd15d3064b4c291bdec3bf6de80943ef92c9ff');
 });
-test('CP04b-04 bloco B (i12, i15, i66, i72) intocado até nova aprovação médico-pericial', () => {
+test('CP04b-04 bloco B (i12, i15, i66, i72) não pertence aos 30 e foi atualizado pela rodada 3 (D-088)', () => {
   for (const id of ['i12', 'i15', 'i66', 'i72']) for (const n of [100, 75, 50, 25]) assert.ok(!(`${id}.descs.${n}` in APROVADOS) && !(`${id}.GUIDE.${n}` in APROVADOS));
-  assert.equal(T['i12.descs.50'], 'Compreende apenas com auxílio de terceiros que repetem ou traduzem');
+  assert.notEqual(T['i12.descs.50'], 'Compreende apenas com auxílio de terceiros que repetem ou traduzem');
 });
 test('CP04b-05 níveis 50 não exigem "constante" nos campos aprovados; 25 não exigem ausência absoluta', () => {
   for (const [k, v] of Object.entries(APROVADOS)) {
