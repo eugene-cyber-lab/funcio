@@ -9,7 +9,7 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const APP = process.env.IFBRM_APP || path.join(__dirname, '..', 'app.html');
 const html = fs.readFileSync(APP, 'utf8');
 const SH = s => crypto.createHash('sha256').update(s).digest('hex');
-const L = [100, 75, 50, 25], NOTE = ' ⚠️';
+const L = [100, 75, 50, 25], NOTE = ' ⚠️', NOTA_I12 = ' Quando a utilização funcional da audição';
 
 // Extrai os 456 campos; a nota editorial "⚠️ …" que algumas strings de GUIDE trazem após o nível 25 é separada (não é critério).
 function extrair() {
@@ -20,7 +20,7 @@ function extrair() {
     for (const n of L) {
       const mk = '<strong>' + n + '</strong> → ', a = s.indexOf(mk); if (a < 0) continue;
       const b = L.filter(x => x < n).map(x => s.indexOf(' <strong>' + x + '</strong>', a)).find(x => x > 0);
-      let v = s.slice(a + mk.length, b > 0 ? b : undefined); const w = v.indexOf(NOTE);
+      let v = s.slice(a + mk.length, b > 0 ? b : undefined); let w = v.indexOf(NOTE); if (w < 0) w = v.indexOf(NOTA_I12);
       if (w >= 0) { notas[`${m[1]}.GUIDE.${n}`] = v.slice(w + 1); v = v.slice(0, w); }
       o[`${m[1]}.GUIDE.${n}`] = v;
     }
@@ -59,7 +59,7 @@ for (const m of fs.readFileSync(path.join(__dirname, 'ifbrm-cp04b-textos.test.cj
 
 // Constantes congeladas na baseline 7119ab7 (app.html 92bfaaf3…)
 const HASH_424_FORA_DO_ESCOPO = '0c6e9c55b4143fe721e844f180f860034e9652c9f1baab83ad65ac238162897e';
-const HASH_NOTAS_EDITORIAIS = '0da25edc839169b81b5fce9cf134c4e0135838df61ca859dc076288a831f0d03';
+const HASH_NOTAS_EDITORIAIS = '0770c9128daf007129981b116ea286518807629db174d3f05878ff0201c9691b';
 const HASH_IDS = '7f5d23e884067b6b6ecd784b15ad49abdb00e94cbeb0423cf1c07c9e796373f0';
 const HASH_MOTOR = 'fc334b4d656118dad9d995b9cc3012e7526b675de9290b596fc8e2e3f9a8cc62';
 const HASH_6000 = '3561859657583187c0729565fcb8c18c2f0963f53c42883e3b77e3ad989a79d3';
@@ -90,9 +90,9 @@ test('CP04c-04 identificadores internos (id|rótulo|código CIF das 57 atividade
   assert.equal(SH(ids.join('\n')), HASH_IDS);
   for (const x of ['i12|1.2 Ouvir|d115', 'i15|1.5 Concentrar atenção|d160', 'i66|6.7 Manter / progredir|d845', 'i72|7.2 Relações familiares|d760']) assert.ok(ids.includes(x), x);
 });
-test('CP04c-05 notas editoriais "⚠️" após o nível 25 preservadas (i12 mantém a sua)', () => {
+test('CP04c-05 notas após o nível 25: i11 e i64 preservadas; i12 com a nota aprovada em 2026-12-03', () => {
   assert.equal(SH(JSON.stringify(notas)), HASH_NOTAS_EDITORIAIS);
-  assert.equal(notas['i12.GUIDE.25'], '⚠️ Aparelho que funciona bem = 75, não 100.');
+  assert.equal(notas['i12.GUIDE.25'], 'Quando a utilização funcional da audição depende de tecnologia assistiva, sem necessidade de auxílio de terceiros, atribuem-se 75 pontos.');
 });
 test('CP04c-06 diretrizes: 50 sem "constante"; 25 sem ausência absoluta; 75 sem termos vedados (não regride T-TXT-02)', () => {
   const RX75 = /suporte (familiar|de familiar|terap|técnico)|apoio terap|terapia|curatela|supervis|acompanhante|mediaç/i;
