@@ -9,7 +9,7 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const APP = process.env.IFBRM_APP || path.join(__dirname, '..', 'app.html');
 const html = fs.readFileSync(APP, 'utf8');
 const SH = s => crypto.createHash('sha256').update(s).digest('hex');
-const L = [100, 75, 50, 25], NOTE = ' ⚠️', NOTA_I12 = ' Quando a utilização funcional da audição';
+const L = [100, 75, 50, 25], NOTE = ' ⚠️', NOTA_I12 = ' Quando a utilização funcional da audição', NOTA_I11 = ' Quando a utilização funcional da visão';
 
 // Extrai os 456 campos; a nota editorial "⚠️ …" que algumas strings de GUIDE trazem após o nível 25 é separada (não é critério).
 function extrair() {
@@ -20,7 +20,7 @@ function extrair() {
     for (const n of L) {
       const mk = '<strong>' + n + '</strong> → ', a = s.indexOf(mk); if (a < 0) continue;
       const b = L.filter(x => x < n).map(x => s.indexOf(' <strong>' + x + '</strong>', a)).find(x => x > 0);
-      let v = s.slice(a + mk.length, b > 0 ? b : undefined); let w = v.indexOf(NOTE); if (w < 0) w = v.indexOf(NOTA_I12);
+      let v = s.slice(a + mk.length, b > 0 ? b : undefined); let w = v.indexOf(NOTE); if (w < 0) w = v.indexOf(NOTA_I12); if (w < 0) w = v.indexOf(NOTA_I11);
       if (w >= 0) { notas[`${m[1]}.GUIDE.${n}`] = v.slice(w + 1); v = v.slice(0, w); }
       o[`${m[1]}.GUIDE.${n}`] = v;
     }
@@ -58,8 +58,8 @@ const R2 = {};
 for (const m of fs.readFileSync(path.join(__dirname, 'ifbrm-cp04b-textos.test.cjs'), 'utf8').matchAll(/^  '(i\d\d\.(?:GUIDE|descs)\.\d+)': '(.*)',$/gm)) R2[m[1]] = m[2];
 
 // Constantes congeladas na baseline 7119ab7 (app.html 92bfaaf3…)
-const HASH_424_FORA_DO_ESCOPO = '0c6e9c55b4143fe721e844f180f860034e9652c9f1baab83ad65ac238162897e';
-const HASH_NOTAS_EDITORIAIS = '0770c9128daf007129981b116ea286518807629db174d3f05878ff0201c9691b';
+const HASH_424_FORA_DO_ESCOPO = '9eb00a66694e89c56b5cf1d792597a6d1922890d73dbeab92f311ded79c29a69';
+const HASH_NOTAS_EDITORIAIS = '144a5e4d2fa432a21599a891b9044d18a8b498cb5e74059750a69370d4e0e104';
 const HASH_IDS = '7f5d23e884067b6b6ecd784b15ad49abdb00e94cbeb0423cf1c07c9e796373f0';
 const HASH_MOTOR = 'fc334b4d656118dad9d995b9cc3012e7526b675de9290b596fc8e2e3f9a8cc62';
 const HASH_6000 = '3561859657583187c0729565fcb8c18c2f0963f53c42883e3b77e3ad989a79d3';
@@ -90,9 +90,10 @@ test('CP04c-04 identificadores internos (id|rótulo|código CIF das 57 atividade
   assert.equal(SH(ids.join('\n')), HASH_IDS);
   for (const x of ['i12|1.2 Ouvir|d115', 'i15|1.5 Concentrar atenção|d160', 'i66|6.7 Manter / progredir|d845', 'i72|7.2 Relações familiares|d760']) assert.ok(ids.includes(x), x);
 });
-test('CP04c-05 notas após o nível 25: i11 e i64 preservadas; i12 com a nota aprovada em 2026-12-03', () => {
+test('CP04c-05 notas após o nível 25: i64 preservada; i11 e i12 com as notas aprovadas em 2026-12-03', () => {
   assert.equal(SH(JSON.stringify(notas)), HASH_NOTAS_EDITORIAIS);
   assert.equal(notas['i12.GUIDE.25'], 'Quando a utilização funcional da audição depende de tecnologia assistiva, sem necessidade de auxílio de terceiros, atribuem-se 75 pontos.');
+  assert.equal(notas['i11.GUIDE.25'], 'Quando a utilização funcional da visão depende de tecnologia assistiva, sem necessidade de auxílio de terceiros, atribuem-se 75 pontos.');
 });
 test('CP04c-06 diretrizes: 50 sem "constante"; 25 sem ausência absoluta; 75 sem termos vedados (não regride T-TXT-02)', () => {
   const RX75 = /suporte (familiar|de familiar|terap|técnico)|apoio terap|terapia|curatela|supervis|acompanhante|mediaç/i;
@@ -116,4 +117,12 @@ test('CP04c-07 equivalência de motor: hash das estruturas e funções (sem text
   }
   assert.equal(out.length, 6000);
   assert.equal(SH(JSON.stringify(out)), HASH_6000);
+});
+test('CP04d-01 padrões corrigidos na conferência dos 228 critérios não voltam (25 sem ausência absoluta; 75 sem apoio humano)', () => {
+  for (const [k, v] of Object.entries(T)) {
+    if (k.endsWith('.25')) assert.doesNotMatch(v, /integralmente|sem (ajuda|assistência) integral|Incontinente/, k);
+    if (k.endsWith('.75')) assert.doesNotMatch(v, /intermediário|suporte administrativo|transferência assistida|sequenciamento assistido|intérprete/i, k);
+  }
+  assert.match(T['i27.descs.75'], /sem auxílio de terceiros/);
+  assert.match(T['i19.descs.100'], /em sequência ou simultaneamente/);
 });

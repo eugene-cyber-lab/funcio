@@ -71,7 +71,7 @@ test('CP04b-03 nenhum outro campo de texto mudou (hash dos 394 campos fora dos 3
   const BLOCO_B = ['i12', 'i15', 'i66', 'i72'];
   const rest = Object.keys(T).filter(k => !(k in APROVADOS) && !BLOCO_B.includes(k.split('.')[0])).sort().map(k => k + '=' + T[k]).join('\n');
   assert.equal(Object.keys(T).length - Object.keys(APROVADOS).length - 32, 394);
-  assert.equal(crypto.createHash('sha256').update(rest).digest('hex'), '61253bb53aab97c64db5a72bddcd15d3064b4c291bdec3bf6de80943ef92c9ff');
+  assert.equal(crypto.createHash('sha256').update(rest).digest('hex'), 'a5c8d5179424c83e41b9970ed700841e38e68e59fc43b55485229b15c4d1caa8');
 });
 test('CP04b-04 bloco B (i12, i15, i66, i72) não pertence aos 30 e foi atualizado pela rodada 3 (D-088)', () => {
   for (const id of ['i12', 'i15', 'i66', 'i72']) for (const n of [100, 75, 50, 25]) assert.ok(!(`${id}.descs.${n}` in APROVADOS) && !(`${id}.GUIDE.${n}` in APROVADOS));
