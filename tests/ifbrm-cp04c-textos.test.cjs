@@ -58,7 +58,7 @@ const R2 = {};
 for (const m of fs.readFileSync(path.join(__dirname, 'ifbrm-cp04b-textos.test.cjs'), 'utf8').matchAll(/^  '(i\d\d\.(?:GUIDE|descs)\.\d+)': '(.*)',$/gm)) R2[m[1]] = m[2];
 
 // Constantes congeladas na baseline 7119ab7 (app.html 92bfaaf3…)
-const HASH_424_FORA_DO_ESCOPO = '9eb00a66694e89c56b5cf1d792597a6d1922890d73dbeab92f311ded79c29a69';
+const HASH_424_FORA_DO_ESCOPO = 'dac10fd1e09b6178a000b0dbd7b78eaa05bc0a2636971e614cd27395ba0619c4'; // rebase: i13/i19 nível 75 (tempo muito superior; esforço aumentado), conferido nas fichas V3
 const HASH_NOTAS_EDITORIAIS = '144a5e4d2fa432a21599a891b9044d18a8b498cb5e74059750a69370d4e0e104';
 const HASH_IDS = '7f5d23e884067b6b6ecd784b15ad49abdb00e94cbeb0423cf1c07c9e796373f0';
 const HASH_MOTOR = 'fc334b4d656118dad9d995b9cc3012e7526b675de9290b596fc8e2e3f9a8cc62';
