@@ -30,3 +30,13 @@ test('pair() mede o rótulo em negrito antes de trocar para a fonte normal', () 
   const f = pdf.slice(i, pdf.indexOf('function hline'));
   assert.ok(f.indexOf('getTextWidth') < f.indexOf("setFont('helvetica','normal')"));
 });
+test('PDF incompleto: escore parcial rotulado e faltantes informados; sem linha cortando a lista de domínios', () => {
+  assert.match(pdf, /Escore parcial \(não é resultado final\)/);
+  assert.match(pdf, /Faltam \$\{_sc\.aplicTotal-_sc\.aplicValidas\} de \$\{_sc\.aplicTotal\}/);
+  assert.match(pdf, /doc\.line\(ml,y\+2\.2,mr,y\+2\.2\)/);
+});
+test('PDF: domínio sem discriminante explicado, tipos por nome, colunas A1/A2 fixas', () => {
+  assert.match(pdf, /sem atividade discriminante nesta faixa/);
+  assert.match(pdf, /Deficiência Mental \/ Psicossocial/);
+  assert.match(pdf, /`A1: \$\{v!=null\?v:'—'\}`,134,y,'right'/);
+});

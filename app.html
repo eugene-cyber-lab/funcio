@@ -1784,19 +1784,24 @@ function gerarPDF(mode){
   const clsColors={Grave:[239,68,68],Moderado:[245,158,11],Leve:[132,204,22],Insuficiente:[16,185,129]};
   const clsColor=clsFinal?clsColors[clsFinal.cls]:[150,150,150];
   doc.setFillColor(...clsColor.map(c=>Math.round(c+(255-c)*0.88)));
-  doc.roundedRect(ml-2,y-5,cw+4,28,2,2,'F');
+  doc.roundedRect(ml-2,y-5,cw+4,31,2,2,'F');
   doc.setDrawColor(...clsColor);doc.setLineWidth(0.5);
-  doc.roundedRect(ml-2,y-5,cw+4,28,2,2,'S');
+  doc.roundedRect(ml-2,y-5,cw+4,31,2,2,'S');
   doc.setFontSize(22);doc.setFont('helvetica','bold');doc.setTextColor(...clsColor);
   const _semCls=!clsFinal&&calcScores().completo&&!calcScores().conjunto.validado;
   const clsText=clsFinal?clsFinal.cls.toUpperCase():(_semCls?'SEM CLASSIFICAÇÃO':'INCOMPLETO');
   doc.text(clsText,W/2,y+8,'center');
   doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(80,80,80);
   const _pondNote=clsFinal?.ponderado?`  ·  Ponderação: ${clsFinal.clsAntes} para ${clsFinal.cls}`:'';
+  const _sc=calcScores();
+  if(!_sc.completo&&!_semCls){
+    doc.text(`Escore parcial (não é resultado final): ajustado ${fuzzySum}  ·  bruto ${rawSum}`,W/2,y+16,'center');
+    doc.text(`Faltam ${_sc.aplicTotal-_sc.aplicValidas} de ${_sc.aplicTotal} pontuações válidas das atividades aplicáveis (dois avaliadores). Sem elas não há classificação.`,W/2,y+22,'center');
+  }else
   doc.text(`Escore ajustado: ${fuzzySum}  ·  Escore bruto: ${rawSum}  ·  Itens: ${filled}/${total}${_pondNote}`,W/2,y+16,'center');
   if(_semCls)doc.text('Classificação de gravidade não emitida: conjunto de atividades discriminantes aplicável difere do validado para a régua.',W/2,y+22,'center');
   else if(r&&clsFinal)doc.text(`Régua (${ag}a): Grave até ${r.grave} · Moderado até ${r.moderado} · Leve até ${r.leve} · Insuficiente até ${r.max}`,W/2,y+22,'center');
-  y+=34;hline();
+  y+=37;hline();
 
   // ── PERFIL ──
   section('Perfil do Avaliado');
@@ -1804,13 +1809,14 @@ function gerarPDF(mode){
   pair('Faixa etária da régua',ag?(ag+' anos'):'—');
   pair('Sexo',gv('sexo'));
   pair('UF',gv('uf'));
-  pair('Tipo(s) de deficiência',types.length?types.join(', '):'—');
+  const _TN={C1:'Deficiência Física',C2:'Deficiência Auditiva',C3:'Deficiência Visual',C4:'Deficiência Intelectual',C5:'Deficiência Mental / Psicossocial'};
+  pair('Tipo(s) de deficiência',types.length?types.map(t=>_TN[t]||t).join(', '):'—');
   const _cids=getCids();
   pair('CID-10',_cids.length?_cids.join(', '):'—');
   hline();
 
   // ── ESCORES POR DOMÍNIO ──
-  section('Escores por Domínio');
+  section('Escores por Domínio'+(calcScores().completo?'':' (parciais)'));
   const domNames=DOM_OFICIAL;
   const levelColors={g100:[24,95,165],g75:[59,109,17],g50:[133,79,11],g25:[121,31,31]};
   domNames.forEach((dn,di)=>{
@@ -1824,10 +1830,12 @@ function gerarPDF(mode){
     doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(50,50,50);
     doc.text(`D${di+1}. ${dn}`,ml,y);
     doc.setFont('helvetica','bold');doc.setTextColor(...col);
-    doc.text(sum?`${sum} (${lvl})`:'—',mr,y,'right');
+    const _semDisc=!sum&&ag&&!IFBRM[di].items.some(it=>isDisc(it.id,ag)&&itemAplicaAtual(it.id));
+    if(_semDisc){doc.setFont('helvetica','italic');doc.setFontSize(8.5);doc.setTextColor(120,120,120);doc.text('sem atividade discriminante nesta faixa',mr,y,'right');}
+    else doc.text(sum?`${sum} (${lvl})`:'—',mr,y,'right');
     doc.setFont('helvetica','normal');doc.setTextColor(30,30,30);
-    y+=5.5;
-    if(di<domNames.length-1){doc.setDrawColor(235,235,235);doc.line(ml,y,mr,y);y+=2;}
+    if(di<domNames.length-1){doc.setDrawColor(235,235,235);doc.line(ml,y+2.2,mr,y+2.2);}
+    y+=7;
   });
   hline();
 
@@ -1856,19 +1864,19 @@ function gerarPDF(mode){
     IFBRM.forEach((dom,di)=>{
       const items=dom.items.filter(it=>{if(ag&&!itemAplicaAtual(it.id))return false;const v=S.data[it.id],w=S.data['av2_'+it.id];return(v!=null&&v!=='')||(w!=null&&w!=='');});
       if(!items.length)return;
-      if(y>250){doc.addPage();y=18;}
+      if(y+12+items.length*5.5>272){doc.addPage();y=18;} // domínio inteiro na mesma página quando cabe
       section(`D${di+1}. ${DOM_OFICIAL[di]}`);
       items.forEach(it=>{
-        const v=S.data[it.id];
-        const scoreLbl=v===100?'Sem limitação':v===75?'Leve':v===50?'Moderada':v===25?'Grave':'—';
+        const v=S.data[it.id],w=S.data['av2_'+it.id];
         const scColors={100:[24,95,165],75:[59,109,17],50:[133,79,11],25:[121,31,31]};
-        const scCol=scColors[v]||[100,100,100];
         if(y>268){doc.addPage();y=18;}
         doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(50,50,50);
-        const labelTxt=doc.splitTextToSize(it.label,120);
+        const labelTxt=doc.splitTextToSize(it.label,92);
         doc.text(labelTxt,ml,y);
-        doc.setFont('helvetica','bold');doc.setTextColor(...scCol);
-        doc.text(`A1: ${v!=null?v:'—'}  ·  A2: ${S.data['av2_'+it.id]!=null?S.data['av2_'+it.id]:'—'}${isDisc(it.id,ag)?'':'  (não discriminante)'}`,mr,y,'right');
+        doc.setFont('helvetica','bold');
+        doc.setTextColor(...(scColors[v]||[100,100,100]));doc.text(`A1: ${v!=null?v:'—'}`,134,y,'right');
+        doc.setTextColor(...(scColors[w]||[100,100,100]));doc.text(`A2: ${w!=null?w:'—'}`,154,y,'right');
+        if(!isDisc(it.id,ag)){doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.setTextColor(120,120,120);doc.text('não discriminante',mr,y,'right');}
         doc.setFont('helvetica','normal');doc.setTextColor(30,30,30);
         y+=labelTxt.length>1?labelTxt.length*4.5+1.5:5.5;
       });
