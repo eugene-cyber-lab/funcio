@@ -6,7 +6,7 @@
 <title>IFBRM Online — Avaliação de Deficiência Gratuita | Funcio</title>
 <meta name="google-site-verification" content="lb4o7EvzIKo_5NUnx1721vITiiS38141PfNQfWeXO-k" />
 <link rel="canonical" href="https://www.funcio.com.br/app">
-<meta name="description" content="Aplique o IFBRM (Índice de Funcionalidade Brasileiro Modificado) online, gratuitamente. Instrumento aprovado pela Resolução CONADE nº 1/2020 para a avaliação biopsicossocial da deficiência. Preenchimento guiado, dois avaliadores, classificação e laudo estruturado.">
+<meta name="description" content="Aplique o IFBRM (Índice de Funcionalidade Brasileiro Modificado) online, gratuitamente. Instrumento aprovado pela Resolução CONADE nº 1/2020 para a avaliação biopsicossocial da deficiência. Preenchimento guiado, dois avaliadores, classificação e relatório estruturado.">
 <meta property="og:title" content="IFBRM Online — Avaliação de Deficiência | Funcio">
 <meta property="og:description" content="Aplique o IFBRM gratuitamente. Preenchimento guiado do instrumento aprovado pelo CONADE para a avaliação biopsicossocial da deficiência.">
 <meta property="og:url" content="https://www.funcio.com.br/app">
@@ -1526,7 +1526,7 @@ ${renderIFBRM([6])}`},
     }
   }
   h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center">
-    <button class="btn-pdf" onclick="showPDFModal()">📄 Exportar Laudo PDF</button>
+    <button class="btn-pdf" onclick="showPDFModal()">📄 Exportar Relatório PDF</button>
     <button class="btn-json" onclick="exportJSON()">⬇ Exportar JSON</button>
     <button class="btn-new" onclick="novaAvaliacao()">+ Nova avaliação</button>
   </div>
@@ -1718,7 +1718,7 @@ function exportJSON(){
 }
 
 // ═══════════════════════════════════════════════
-// GERAR LAUDO PDF (jsPDF)
+// GERAR RELATÓRIO PDF (jsPDF)
 // ═══════════════════════════════════════════════
 function showPDFModal(){document.getElementById('pdf_modal').style.display='flex';}
 function closePDFModal(){document.getElementById('pdf_modal').style.display='none';}
@@ -1773,7 +1773,7 @@ function gerarPDF(mode){
   doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(150,180,220);
   doc.text('Índice de Funcionalidade Brasileiro Modificado — IFBRM',ml+28,14);
   doc.setFontSize(8);doc.setTextColor(120,140,170);
-  doc.text('funcio.com.br · Laudo gerado em '+dateStr,mr,14,'right');
+  doc.text('funcio.com.br · Relatório gerado em '+dateStr,mr,14,'right');
   y=30;
 
   // ── REFERÊNCIA ──
@@ -1980,12 +1980,12 @@ function gerarPDF(mode){
   if(matrizImpressa&&y>262){doc.addPage();y=18;}
   y=Math.max(y,270);
   doc.setFontSize(7.5);doc.setFont('helvetica','italic');doc.setTextColor(150,150,150);
-  const disclaimer='Este laudo foi gerado automaticamente pelo sistema Funcio (funcio.com.br). Os dados são anonimizados conforme o Art. 12 da LGPD. Nenhum nome, CPF ou dado pessoal identificável é armazenado. O laudo não substitui o ato médico-pericial nem tem validade jurídica per se; deve ser assinado pelo profissional responsável.';
+  const disclaimer='Este relatório foi gerado automaticamente pelo sistema Funcio (funcio.com.br), ferramenta independente e não oficial. Nenhum nome, CPF ou dado pessoal identificável é armazenado. O relatório não substitui o ato médico-pericial nem o laudo do perito e não tem validade jurídica.';
   const dlines=doc.splitTextToSize(disclaimer,cw);
   doc.text(dlines,ml,y);
 
-  doc.save(`laudo_ifbrm_${Date.now()}.pdf`);
-  toast('Laudo PDF gerado!','ok');
+  doc.save(`relatorio_ifbrm_${Date.now()}.pdf`);
+  toast('Relatório PDF gerado!','ok');
 }
 
 // ═══════════════════════════════════════════════
@@ -2022,8 +2022,8 @@ window.addEventListener('load',()=>{
 </script>
 <div class="pdf-modal-bg" id="pdf_modal" style="display:none" onclick="if(event.target===this)closePDFModal()">
   <div class="pdf-modal">
-    <h3>Exportar Laudo PDF</h3>
-    <p>Escolha o formato do laudo a ser gerado.</p>
+    <h3>Exportar Relatório PDF</h3>
+    <p>Escolha o formato do relatório a ser gerado.</p>
     <div class="pdf-modal-btns">
       <div class="pdf-opt" onclick="closePDFModal();gerarPDF('resumido')">
         <div class="pdf-opt-icon">📋</div>

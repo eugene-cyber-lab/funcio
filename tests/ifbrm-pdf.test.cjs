@@ -40,3 +40,10 @@ test('PDF: domínio sem discriminante explicado, tipos por nome, colunas A1/A2 f
   assert.match(pdf, /Deficiência Mental \/ Psicossocial/);
   assert.match(pdf, /`A1: \$\{v!=null\?v:'—'\}`,134,y,'right'/);
 });
+test('PDF e botões se chamam "Relatório" (não "Laudo"); rodapé sem afirmação de conformidade LGPD', () => {
+  assert.doesNotMatch(html, /Exportar Laudo|Laudo gerado|Laudo PDF|laudo_ifbrm|Este laudo foi gerado/);
+  assert.match(html, /Exportar Relatório PDF/);
+  assert.match(html, /relatorio_ifbrm_/);
+  const foot = html.match(/const disclaimer='Este relatório[^']*'/);
+  assert.ok(foot); assert.doesNotMatch(foot[0], /LGPD|anonimizad/);
+});
