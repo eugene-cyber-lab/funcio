@@ -104,3 +104,11 @@ test('V-09 schema/persistência: colunas históricas preservadas + 6 colunas adi
   const m003 = fs.readFileSync(path.join(__dirname, '..', 'migrations', '003_metodologia_aditiva.sql'), 'utf8');
   for (const c of ['metodologia', 'metodologia_versoes', 'idade_efetiva_meses', 'tipo_primario', 'tipo_segundo', 'status_classificacao']) assert.match(m003, new RegExp('ADD COLUMN IF NOT EXISTS ' + c + '\\b'), 'coluna ' + c + ' ausente da migração 003');
 });
+
+test('V-06 disclaimer de produto não oficial: constante, telas (perfil e resultado) e PDF; aviso metodológico aprovado intacto', () => {
+  assert.match(html, /const DISCLAIMER_NAO_OFICIAL='O Funcio é um projeto independente\. Não é um produto oficial, não foi homologado por nenhum órgão e não tem pretensão de ser instrumento oficial para perícias\./);
+  assert.match(html, /id="disclaimer-nao-oficial"/);
+  assert.match(html, /id="disclaimer-nao-oficial-perfil"/);
+  assert.match(html, /section\('Aviso importante'\)/);
+  assert.ok((html.match(/DISCLAIMER_NAO_OFICIAL/g) || []).length >= 4);
+});

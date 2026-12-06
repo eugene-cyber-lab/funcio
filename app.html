@@ -698,9 +698,11 @@ function refMetodologicaLinhas(){
     `Natureza: ${M.natureza}.`,
   ];
 }
+const DISCLAIMER_NAO_OFICIAL='O Funcio é um projeto independente. Não é um produto oficial, não foi homologado por nenhum órgão e não tem pretensão de ser instrumento oficial para perícias. Seus resultados não substituem a perícia, o laudo do perito nem os procedimentos e modelos de laudo adotados por qualquer órgão pericial, e podem diferir deles.';
 const NOTA_REFERENCIA_IFBRM='A matriz de atividades e o cálculo do IFBrM adotam como referência o Apêndice II de 2024. As orientações de pontuação incorporam os manuais de avaliação biopsicossocial de 2026, com complementações interpretativas médico-periciais quando não há ficha específica.';
 function avisoMetodologicoHtml(){
   return `<div class="abox" id="aviso-metodologico" style="margin:14px 0;border-left-color:#64748b;background:#f8fafc;font-size:12px">
+    <div id="disclaimer-nao-oficial" style="font-weight:700;margin-bottom:8px">${esc(DISCLAIMER_NAO_OFICIAL)}</div>
     <div style="font-weight:800;margin-bottom:4px">Aviso metodológico</div><div id="aviso-texto">${esc(AVISO_METODOLOGICO)}</div><div id="nota-referencia" style="margin-top:6px">${esc(NOTA_REFERENCIA_IFBRM)}</div>
     <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Referência metodológica</summary>
     <div id="ref-metodologica" style="margin-top:6px">${refMetodologicaLinhas().map(l=>`<div style="margin-bottom:4px">${esc(l)}</div>`).join('')}</div></details>
@@ -1260,7 +1262,7 @@ const SCREENS=[
 {nav:'Dados básicos',render:()=>`
 <div class="pg-title">Dados da avaliação</div>
 <div class="pg-sub">Nome e CPF não são solicitados. Preencha apenas as informações abaixo para o cálculo correto da régua de classificação. O IFBrM é aplicado por <strong>dois avaliadores</strong>, que pontuam de forma separada e independente; a classificação usa a soma dos dois sobre as atividades discriminantes da faixa etária.</div>
-<div class="abox" style="max-width:520px;margin-bottom:14px;border-left-color:#64748b;background:#f8fafc;font-size:12px">${esc(AVISO_METODOLOGICO)}<div style="margin-top:6px">${esc(NOTA_REFERENCIA_IFBRM)}</div></div>
+<div class="abox" style="max-width:520px;margin-bottom:14px;border-left-color:#64748b;background:#f8fafc;font-size:12px"><div id="disclaimer-nao-oficial-perfil" style="font-weight:700;margin-bottom:8px">${esc(DISCLAIMER_NAO_OFICIAL)}</div>${esc(AVISO_METODOLOGICO)}<div style="margin-top:6px">${esc(NOTA_REFERENCIA_IFBRM)}</div></div>
 <div class="fg" style="max-width:520px">
   <div>
     <label>Idade efetiva do avaliado * <span style="font-weight:400;color:#6b7280">(não é solicitada a data de nascimento)</span></label>
@@ -1959,8 +1961,14 @@ function gerarPDF(mode){
     const avisoL=doc.splitTextToSize(AVISO_METODOLOGICO+' '+NOTA_REFERENCIA_IFBRM,cw);
     doc.setFontSize(7);
     const refL=refMetodologicaLinhas().flatMap(t=>doc.splitTextToSize(t,cw));
-    const need=7+avisoL.length*3.7+3+7+refL.length*3.1+4;
+    doc.setFontSize(8.5);doc.setFont('helvetica','bold');
+    const discL=doc.splitTextToSize(DISCLAIMER_NAO_OFICIAL,cw);
+    doc.setFontSize(8);doc.setFont('helvetica','normal');
+    const need=7+discL.length*4+3+7+avisoL.length*3.7+3+7+refL.length*3.1+4;
     if(y+need>262){doc.addPage();y=18;}
+    section('Aviso importante');
+    doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.setTextColor(40,40,40);
+    doc.text(discL,ml,y);y+=discL.length*4+3;
     section('Aviso metodológico');
     doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(40,40,40);
     doc.text(avisoL,ml,y);y+=avisoL.length*3.7+3;
